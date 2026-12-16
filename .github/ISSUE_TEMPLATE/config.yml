@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Скачать последнюю версию
+    url: https://github.com/n8gpt74-alt/Kontur/releases/latest
+    about: Официальные установочные файлы и SHA-256 для Windows 10/11
+  - name: Страница Контур GX
+    url: https://n8gpt74-alt.github.io/Kontur/
+    about: Информация о возможностях браузера и инструкция по установке

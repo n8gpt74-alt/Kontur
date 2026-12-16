@@ -1,0 +1,52 @@
+name: Сообщить об ошибке
+description: Опишите баг, сбой или визуальный дефект, найденный при тестировании Контур GX
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо за тестирование **Контур GX**! Пожалуйста, заполните пункты ниже (не прикладывайте пароли и файлы `.vault`).
+  - type: input
+    id: version
+    attributes:
+      label: Версия Контур GX
+      description: Посмотреть можно в меню «О браузере»
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Версия Windows
+      options:
+        - Windows 11 (x64)
+        - Windows 10 (x64)
+        - Другое
+    validations:
+      required: true
+  - type: dropdown
+    id: install_type
+    attributes:
+      label: Способ запуска
+      options:
+        - Установщик (kontur-gx-setup.exe)
+        - Портативная сборка (.zip)
+  - type: textarea
+    id: steps
+    attributes:
+      label: Что вы делали и что пошло не так
+      description: Опишите шаги воспроизведения и ожидаемое поведение
+      placeholder: |
+        1. Открыл ...
+        2. Нажал ...
+        Ожидал: ...
+        Получил: ...
+    validations:
+      required: true
+  - type: textarea
+    id: crash_log
+    attributes:
+      label: Лог из раздела «Отчёты о сбоях» (если есть)
+      description: Меню → О браузере и профиль → Отчёты о сбоях (или вставьте скриншот прямо сюда)
+      render: text

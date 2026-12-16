@@ -1,0 +1,16 @@
+name: Предложить идею или улучшение
+description: Расскажите, каких функций, панелей или настроек не хватает в Контур GX
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Что хочется добавить или улучшить
+      placeholder: Опишите задачу, для которой нужна эта функция...
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Дополнительные детали или примеры (необязательно)

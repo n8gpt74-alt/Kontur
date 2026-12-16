@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Контур GX v1.0.0 — Защищённый браузер для Windows</title>
+  <meta name="description" content="Контур GX — быстрый и защищённый десктопный браузер для Windows 10/11: Щит рекламы, Криптосейф Argon2id + XChaCha20, живые 60fps-обои, боковые веб-панели и импорт из Chrome/Яндекс." />
+  <style>
+    :root {
+      --bg: #111317;
+      --surface: #181c24;
+      --surface-2: #1f2530;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #eef0f4;
+      --muted: #8f98ab;
+      --accent: #5b8def;
+      --accent-soft: rgba(91, 141, 239, 0.14);
+      --accent-fg: #0b101b;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI Variable", "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-image:
+        radial-gradient(900px 420px at 50% -80px, rgba(91, 141, 239, 0.14), transparent 70%);
+    }
+
+    a { color: inherit; text-decoration: none; }
+
+    .wrap {
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    header.nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+    }
+
+    .brand-name {
+      font-size: 17px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .nav-links a:hover { color: var(--text); }
+
+    .pill-ver {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(91, 141, 239, 0.28);
+      color: #a9c5ff;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .dot-live {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+
+    .hero {
+      padding: 64px 0 52px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .hero h1 {
+      margin-top: 20px;
+      max-width: 760px;
+      font-size: clamp(32px, 5vw, 52px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .hero p.lead {
+      margin-top: 18px;
+      max-width: 640px;
+      font-size: 17px;
+      color: var(--muted);
+    }
+
+    .cta-row {
+      margin-top: 30px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .btn-primary, .btn-secondary {
+      height: 48px;
+      padding: 0 22px;
+      border-radius: 11px;
+      font-size: 14.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 140ms ease, filter 140ms ease, border-color 140ms ease, background-color 140ms ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border: none;
+    }
+
+    .btn-primary:hover { filter: brightness(1.08); transform: translateY(-1px); }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+    }
+
+    .btn-secondary:hover { background: var(--surface-2); border-color: var(--accent); transform: translateY(-1px); }
+
+    .btn-sub {
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0.78;
+    }
+
+    .hash-bar {
+      margin-top: 20px;
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+      max-width: 100%;
+    }
+
+    .hash-code {
+      font-family: var(--mono);
+      color: var(--text);
+      font-size: 11.5px;
+      word-break: break-all;
+    }
+
+    .copy-btn {
+      padding: 4px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover { border-color: var(--accent); }
+
+    section.block {
+      padding: 36px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .sec-title {
+      font-size: 22px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      margin-bottom: 18px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 820px) {
+      .grid-3 { grid-template-columns: 1fr; }
+      header.nav { flex-direction: column; align-items: flex-start; }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .card-tag {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .card h3 {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .card p {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .smartscreen-box {
+      background: var(--surface);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 20px;
+      align-items: center;
+    }
+
+    @media (max-width: 780px) {
+      .smartscreen-box { grid-template-columns: 1fr; }
+    }
+
+    .steps-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 13.5px;
+    }
+
+    .step-item {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 7px;
+      background: var(--accent-soft);
+      color: #a9c5ff;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    footer {
+      padding: 28px 0 42px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    footer a { color: var(--text); }
+    footer a:hover { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="nav">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 20 7 20 17 12 22 4 17 4 7"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </div>
+        <span class="brand-name">Контур GX</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#features">Возможности</a>
+        <a href="#install">Установка</a>
+        <a href="https://github.com/n8gpt74-alt/Kontur/releases" target="_blank" rel="noopener">Релизы</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="pill-ver">
+          <span class="dot-live"></span>
+          <span>Версия v1.0.0 · Windows 10 / 11 (x64)</span>
+        </div>
+        <h1>Лёгкий и защищённый браузер без лишнего шума</h1>
+        <p class="lead">
+          Встроенный Щит рекламы и трекеров, шифрованный Криптосейф для паролей, живые 60fps-обои, мобильные боковые панели Рунета и переезд из Chrome или Яндекс в один клик.
+        </p>
+
+        <div class="cta-row">
+          <a class="btn-primary" href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-setup-1.0.0.exe">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>Скачать установщик (.exe)</span>
+            <span class="btn-sub">17.6 МБ</span>
+          </a>
+
+          <a class="btn-secondary" href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-portable.zip">
+            <span>Портативная версия (.zip)</span>
+            <span class="btn-sub">13.9 МБ</span>
+          </a>
+        </div>
+
+        <div class="hash-bar">
+          <span>SHA-256 (.exe):</span>
+          <code class="hash-code" id="exe-sha">351d9682dc4797d2eea70ce20ae9d7e56217ab092104493df75a43745bd53f20</code>
+          <button class="copy-btn" id="copy-sha-btn" type="button">Копировать</button>
+          <a href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/SHA256SUMS.txt" style="color:var(--accent);font-weight:600;">SHA256SUMS.txt</a>
+        </div>
+      </section>
+
+      <section class="block" id="features">
+        <h2 class="sec-title">Что внутри Контур GX</h2>
+        <div class="grid-3">
+          <article class="card">
+            <span class="card-tag">Приватность</span>
+            <h3>Щит рекламы и анти-SSRF</h3>
+            <p>Блокировка рекламы и трекеров на уровне локального прокси, защита от подмены доменов (IDN), HTTPS-Only и режим Force Dark по сайтам.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Пароли и 2FA</span>
+            <h3>Криптосейф локально</h3>
+            <p>Шифрование Argon2id + XChaCha20-Poly1305 на вашем диске, встроенные 2FA-коды TOTP и автозаполнение по Ctrl+Shift+L.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Переезд</span>
+            <h3>Быстрый импорт данных</h3>
+            <p>Перенос закладок и истории из Chrome, Яндекс, Edge, Opera и Brave в 1 клик + импорт паролей из CSV прямо в Криптосейф.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Панели</span>
+            <h3>Боковые веб-панели</h3>
+            <p>Telegram, ВК, Яндекс Музыка, Кинопоиск, Алиса AI и Госуслуги под рукой с мобильной адаптацией, шириной 420/560px и масштабом.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Оформление</span>
+            <h3>Живые 60fps-обои</h3>
+            <p>Встроенные видео- и 2.5D-сцены, загрузка своих .mp4 и картинок на фон новой вкладки, стеклянный док и настройка зума.</p>
+          </article>
+          <article class="card">
+            <span class="card-tag">Расширения</span>
+            <h3>Совместимость с CRX</h3>
+            <p>Установка расширений из Chrome Web Store, Edge Add-ons или локальных архивов + панель быстрого доступа и UserScripts.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="block" id="install">
+        <h2 class="sec-title">Установка без прав администратора</h2>
+        <div class="smartscreen-box">
+          <div class="steps-list">
+            <div class="step-item">
+              <span class="step-num">1</span>
+              <div>Запустите <strong>kontur-gx-setup-1.0.0.exe</strong> — браузер установится в локальную папку пользователя и создаст ярлыки.</div>
+            </div>
+            <div class="step-item">
+              <span class="step-num">2</span>
+              <div>Если при первом запуске Windows SmartScreen покажет предупреждение для нового независимого приложения: нажмите <strong>«Подробнее»</strong> и затем <strong>«Выполнить в любом случае»</strong>.</div>
+            </div>
+            <div class="step-item">
+              <span class="step-num">3</span>
+              <div>В окне первого запуска перенесите закладки, историю и пароли из прежнего браузера — и можно работать.</div>
+            </div>
+          </div>
+          <div class="card" style="background:var(--bg);">
+            <span class="card-tag" style="color:var(--warn);">Системные требования</span>
+            <h3>Windows 10 / Windows 11 (x64)</h3>
+            <p>Используется встроенный в Windows компонент WebView2 Runtime. Все данные профиля хранятся локально на вашем компьютере без облачной телеметрии.</p>
+            <div style="margin-top:6px;font-size:12px;color:var(--muted);">
+              Автоматические проверки обновлений в меню «О браузере» уже настроены на <code style="font-family:var(--mono);color:var(--text);">latest.json</code>.
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div>Контур GX v1.0.0 · Релизный канал для Windows x64</div>
+      <div style="display:flex;gap:16px;">
+        <a href="https://github.com/n8gpt74-alt/Kontur" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/n8gpt74-alt/Kontur/releases" target="_blank" rel="noopener">Все версии</a>
+        <a href="./latest.json">latest.json</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('copy-sha-btn');
+      var code = document.getElementById('exe-sha');
+      if (btn && code) {
+        btn.addEventListener('click', function () {
+          var txt = code.textContent.trim();
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(function () {
+              btn.textContent = 'Скопировано';
+              setTimeout(function () { btn.textContent = 'Копировать'; }, 1800);
+            }).catch(function () {});
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

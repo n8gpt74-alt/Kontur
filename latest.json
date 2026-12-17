@@ -1,6 +1,6 @@
 {
-  "version": "1.0.1",
-  "downloadUrl": "https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-setup-1.0.1.exe",
+  "version": "1.0.2",
+  "downloadUrl": "https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-setup-1.0.2.exe",
   "portableUrl": "https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-portable.zip",
-  "notes": "Контур GX v1.0.1: живая погода Aurora Weather по геолокации на kontur://weather (Open-Meteo + поиск городов), контрастные кнопки боковой панели с индикатором активного элемента и полностью скрытое консольное окно при запуске."
+  "notes": "Контур GX v1.0.2: поиск Google по умолчанию на главной и в адресной строке (!y для Яндекса), новые боковые панели MAX, DeepSeek AI и Qwen AI с десктопным режимом и чистое оформление фокуса в строке поиска."
 }

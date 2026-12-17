@@ -1,6 +1,6 @@
-# Контур GX v1.0.0
+# Контур GX v1.0.1
 
-`Windows 10/11 (x64)` · `Версия v1.0.0` · `Freeware` · `Локальное хранение без телеметрии`
+`Windows 10/11 (x64)` · `Версия v1.0.1` · `Freeware` · `Локальное хранение без телеметрии`
 
 Защищённый десктопный браузер для Windows 10 и Windows 11 (x64) на базе Rust и WebView2: локальное хранение данных без телеметрии, встроенный блокировщик рекламы, Криптосейф для паролей, живые 60fps-обои, мобильные боковые панели и быстрый перенос данных из других браузеров.
 
@@ -10,19 +10,19 @@
 
 ---
 
-## Скачать v1.0.0 (Windows 10/11 x64)
+## Скачать v1.0.1 (Windows 10/11 x64)
 
 | Формат | Файл | Размер | Прямая ссылка |
 | --- | --- | --- | --- |
-| **Установщик (рекомендуется)** | `kontur-gx-setup-1.0.0.exe` | 17.6 МБ | [Скачать .exe](https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-setup-1.0.0.exe) |
-| **Портативная сборка** | `kontur-gx-portable.zip` | 13.9 МБ | [Скачать .zip](https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-portable.zip) |
+| **Установщик (рекомендуется)** | `kontur-gx-setup-1.0.1.exe` | 17.9 МБ | [Скачать .exe](https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-setup-1.0.1.exe) |
+| **Портативная сборка** | `kontur-gx-portable.zip` | 14.1 МБ | [Скачать .zip](https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-portable.zip) |
 | **Контрольные суммы** | `SHA256SUMS.txt` | — | [Скачать SHA256SUMS](https://github.com/n8gpt74-alt/Kontur/releases/latest/download/SHA256SUMS.txt) |
 
-### Контрольные суммы SHA-256 (`v1.0.0`)
+### Контрольные суммы SHA-256 (`v1.0.1`)
 
 ```text
-351d9682dc4797d2eea70ce20ae9d7e56217ab092104493df75a43745bd53f20  kontur-gx-setup-1.0.0.exe
-a3fbdd83c4e4bb89ed8b3b1dd7ad7eef965cddec9da35084fcac970c67efea47  kontur-gx-portable.zip
+8ab439685376222e2c7a45d0afa448a78252a40f506b8b94168b7e170701acca  kontur-gx-setup-1.0.1.exe
+b49995a548ceeb197d435c15f767494651cb5095ee904d47ab225fe242395106  kontur-gx-portable.zip
 ```
 
 ---
@@ -36,7 +36,7 @@ a3fbdd83c4e4bb89ed8b3b1dd7ad7eef965cddec9da35084fcac970c67efea47  kontur-gx-port
 1. Нажмите **Подробнее** (*More info*).
 2. Нажмите **Выполнить в любом случае** (*Run anyway*).
 
-Целостность файла всегда можно сверить по SHA-256 выше (`certutil -hashfile kontur-gx-setup-1.0.0.exe SHA256`).
+Целостность файла всегда можно сверить по SHA-256 выше (`certutil -hashfile kontur-gx-setup-1.0.1.exe SHA256`).
 
 ---
 
@@ -47,6 +47,7 @@ a3fbdd83c4e4bb89ed8b3b1dd7ad7eef965cddec9da35084fcac970c67efea47  kontur-gx-port
 - **Быстрый переезд:** импорт закладок и свежей истории из Chrome, Яндекс Браузера, Edge, Opera, Opera GX и Brave в 1 клик + импорт паролей из стандартного CSV.
 - **Боковые веб-панели:** Telegram, ВКонтакте, Яндекс Музыка, Кинопоиск, Алиса AI и Госуслуги в компактной панели с переключением ширины (`420 / 560 px`) и масштаба.
 - **Живые обои новой вкладки:** встроенные видео- и 2.5D-сцены + загрузка собственных `.mp4` и картинок с умным кадрированием.
+- **Aurora Weather (`kontur://weather`):** встроенный дашборд погоды в стиле Liquid Glass с автоопределением местоположения, 6-дневным графиком температуры и поиском городов.
 - **Магазин расширений:** установка расширений из Chrome Web Store / Edge Add-ons или локальных `.crx`/`.zip` с быстрым запуском из панели.
 
 ## Горячие клавиши

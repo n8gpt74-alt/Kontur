@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "downloadUrl": "https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-setup-1.0.0.exe",
+  "version": "1.0.1",
+  "downloadUrl": "https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-setup-1.0.1.exe",
   "portableUrl": "https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-portable.zip",
-  "notes": "Контур GX v1.0.0: встроенный Щит (AdBlock + SSRF + IDN), Криптосейф Argon2id + XChaCha20 + 2FA, живые 60fps-обои, мобильные боковые веб-панели Рунета, магазин расширений Chromium и мастер переезда из других браузеров."
+  "notes": "Контур GX v1.0.1: живая погода Aurora Weather по геолокации на kontur://weather (Open-Meteo + поиск городов), контрастные кнопки боковой панели с индикатором активного элемента и полностью скрытое консольное окно при запуске."
 }

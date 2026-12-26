@@ -1,6 +1,8 @@
 {
   "version": "1.0.2",
   "downloadUrl": "https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-setup-1.0.2.exe",
+  "sha256": "06d0a7b4f7ddfbbe95ce9732892bede2b028925ae644b1aa359e32a3cc154eeb",
   "portableUrl": "https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-portable.zip",
+  "portableSha256": "e2554ed2bf2254d1f5c60d892e9323e2c99d4e2a6b4336913d36a3c923ea89ee",
   "notes": "Контур GX v1.0.2: поиск Google по умолчанию на главной и в адресной строке (!y для Яндекса), новые боковые панели MAX, DeepSeek AI и Qwen AI с десктопным режимом и чистое оформление фокуса в строке поиска."
 }

@@ -1,0 +1,24 @@
+# Build outputs and local release artifacts
+/target/
+/dist/
+
+# Internal specs, evidence and local tooling
+/.kiro/
+
+# Local landing-page WIP assets (not part of the published site yet)
+/assets/
+
+# Signing material and secrets — never commit
+*.pfx
+*.p12
+*.pvk
+*.key
+*.pem
+.env
+.env.*
+
+# OS / editor noise
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp

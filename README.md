@@ -1,12 +1,13 @@
 # Контур GX v1.0.2
 
-`Windows 10/11 (x64)` · `Версия v1.0.2` · `Freeware` · `Локальное хранение без телеметрии`
+`Windows 10/11 (x64)` · `Версия v1.0.2` · `Freeware` · `Source-Available` · `Локальное хранение без телеметрии`
 
 Защищённый десктопный браузер для Windows 10 и Windows 11 (x64) на базе Rust и WebView2: локальное хранение данных без телеметрии, встроенный блокировщик рекламы, Криптосейф для паролей, живые 60fps-обои, мобильные боковые панели и быстрый перенос данных из других браузеров.
 
 - **Страница загрузки:** [https://n8gpt74-alt.github.io/Kontur/](https://n8gpt74-alt.github.io/Kontur/)
+- **Исходный код:** [github.com/n8gpt74-alt/Kontur](https://github.com/n8gpt74-alt/Kontur) — открыт для проверки и аудита (лицензия [Source-Available / All Rights Reserved](LICENSE))
 - **Все релизы:** [Releases](https://github.com/n8gpt74-alt/Kontur/releases)
-- **Документация релиза:** [История версий](CHANGELOG.md) · [Безопасность](SECURITY.md) · [Лицензия](LICENSE) · [Сообщить об ошибке](https://github.com/n8gpt74-alt/Kontur/issues/new/choose)
+- **Документация:** [История версий](CHANGELOG.md) · [Безопасность](SECURITY.md) · [Релиз и подпись кода](docs/RELEASING.md) · [Лицензия](LICENSE) · [Сообщить об ошибке](https://github.com/n8gpt74-alt/Kontur/issues/new/choose)
 
 ---
 
@@ -36,9 +37,57 @@ e2554ed2bf2254d1f5c60d892e9323e2c99d4e2a6b4336913d36a3c923ea89ee  kontur-gx-port
 1. Нажмите **Подробнее** (*More info*).
 2. Нажмите **Выполнить в любом случае** (*Run anyway*).
 
-Целостность файла всегда можно сверить по SHA-256 выше (`certutil -hashfile kontur-gx-setup-1.0.2.exe SHA256`).
+Целостность файла всегда можно сверить по SHA-256 выше (`certutil -hashfile kontur-gx-setup-1.0.2.exe SHA256`). В `scripts/build-release.ps1` предусмотрен крючок для подписи кода — см. [docs/RELEASING.md](docs/RELEASING.md).
 
 ---
+
+## Исходный код
+
+Исходники «Контур GX» публикуются в этом же репозитории рядом с лендингом и релизами:
+
+- все модули `src/` собраны с `#![forbid(unsafe_code)]` — небезопасных блоков в коде нет;
+- нет телеметрии, скрытых загрузчиков, обфускации и чужих сборочных скриптов;
+- сетевые запросы ограничены погодой, фильтрами AdBlock, магазинами расширений Chrome/Edge и HTTPS-манифестом обновлений;
+- Криптосейф шифрует данные локально (Argon2id + XChaCha20-Poly1305) и не имеет сетевого кода.
+
+Лицензия — [Source-Available / All Rights Reserved](LICENSE): код открыт для просмотра, клонирования и сборки в целях личной проверки и аудита; коммерческое использование и распространение изменённых сборок — только с письменного согласия автора. Внутренние спеки и артефакты сборки в репозиторий не входят.
+
+## Сборка из исходников
+
+Требования: Windows 10/11 x64, стабильный Rust (toolchain MSVC), Visual Studio Build Tools с компонентом «Разработка классических приложений на C++», Microsoft Edge WebView2 Runtime (в Windows 11 уже установлен). Для подписи релиза дополнительно нужен Windows SDK (`signtool.exe`).
+
+```powershell
+git clone https://github.com/n8gpt74-alt/Kontur.git
+cd Kontur
+cargo test --locked
+cargo build --release --locked
+```
+
+Готовый бинарник — `target\release\kontur-gx.exe`; `WebView2Loader.dll` копируется в `target\release\` автоматически (`build.rs`). Для портативного запуска держите оба файла в одной папке.
+
+Сборка релизных пакетов (SFX-установщик, портативный ZIP, контрольные суммы, при необходимости — подпись и обновление `latest.json`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1
+```
+
+Артефакты складываются в `dist/`: `kontur-gx-setup-<версия>.exe`, `kontur-gx-portable.zip`, `SHA256SUMS.txt`. Флаги `-Sign`, `-UpdateManifest`, `-SkipCargoBuild`, `-Notes` и настройка сертификата описаны в [docs/RELEASING.md](docs/RELEASING.md).
+
+## Проверка обновлений
+
+Приложение проверяет обновления по HTTPS-манифесту `latest.json` (по умолчанию — `https://n8gpt74-alt.github.io/Kontur/latest.json`). Манифест содержит SHA-256 установщика (`sha256`) и портативного архива (`portableSha256`). После загрузки обновления приложение автоматически сверяет SHA-256 скачанного файла с манифестом и показывает результат в «Загрузках»: при совпадении — «SHA-256 обновления подтверждён», при расхождении — «SHA-256 не совпадает — не запускайте!». Ссылка на загрузку принимается только по `https://`; приложение ничего не скачивает и не запускает без вашего действия.
+
+## Структура репозитория
+
+| Путь | Назначение |
+| --- | --- |
+| `src/` | исходники Rust-ядра и HTML-интерфейса (браузер, установщик, встроенные страницы, ассеты) |
+| `build.rs` | иконка, ресурсы Windows, копирование `WebView2Loader.dll` |
+| `scripts/build-release.ps1` | сборка ZIP/SFX, подпись, `SHA256SUMS.txt`, обновление манифеста |
+| `docs/RELEASING.md` | порядок релиза, формат манифеста, подпись кода |
+| `latest.json`, `index.html`, `hero-glitch.jpg`, `.nojekyll` | лендинг и канал обновлений на GitHub Pages |
+| `.github/` | шаблоны обращений и CI (GitHub Actions) |
+| `Cargo.toml`, `Cargo.lock` | манифест и зафиксированные зависимости (только crates.io) |
 
 ## Основные возможности
 
@@ -68,6 +117,6 @@ e2554ed2bf2254d1f5c60d892e9323e2c99d4e2a6b4336913d36a3c923ea89ee  kontur-gx-port
 
 Нашли ошибку или есть идея для следующей версии? Откройте [форму обратной связи](https://github.com/n8gpt74-alt/Kontur/issues/new/choose) и приложите описание или скриншот.
 
-- **Лицензия:** [Freeware / All Rights Reserved](LICENSE) — браузер бесплатен для использования и тестирования, исходный код закрыт.
+- **Лицензия:** [Source-Available / All Rights Reserved](LICENSE) — скомпилированный браузер бесплатен для использования и тестирования, исходный код открыт для просмотра и аудита.
 - **Безопасность и проверка файлов:** [SECURITY.md](SECURITY.md)
 - **Журнал изменений:** [CHANGELOG.md](CHANGELOG.md)

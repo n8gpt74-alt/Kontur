@@ -52,6 +52,8 @@ e2554ed2bf2254d1f5c60d892e9323e2c99d4e2a6b4336913d36a3c923ea89ee  kontur-gx-port
 
 Лицензия — [Source-Available / All Rights Reserved](LICENSE): код открыт для просмотра, клонирования и сборки в целях личной проверки и аудита; коммерческое использование и распространение изменённых сборок — только с письменного согласия автора. Внутренние спеки и артефакты сборки в репозиторий не входят.
 
+> **Версия исходников и релиза.** Ветка `main` уже содержит изменения из раздела [[Unreleased]](CHANGELOG.md) — подпись манифеста Ed25519, безопасное открытие загрузок, разрешения расширений, настраиваемую автоблокировку Криптосейфа, DuckDuckGo и др. Они есть в исходном коде, но ещё не вошли в опубликованные бинарники: релиз v1.0.2 соответствует тегу `v1.0.2`. Следующий релиз будет собран из `main`.
+
 ## Сборка из исходников
 
 Требования: Windows 10/11 x64, стабильный Rust (toolchain MSVC), Visual Studio Build Tools с компонентом «Разработка классических приложений на C++», Microsoft Edge WebView2 Runtime (в Windows 11 уже установлен). Для подписи релиза дополнительно нужен Windows SDK (`signtool.exe`).
@@ -85,8 +87,9 @@ powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1
 | `build.rs` | иконка, ресурсы Windows, копирование `WebView2Loader.dll` |
 | `scripts/build-release.ps1` | сборка ZIP/SFX, подпись, `SHA256SUMS.txt`, обновление манифеста |
 | `docs/RELEASING.md` | порядок релиза, формат манифеста, подпись кода |
-| `latest.json`, `index.html`, `hero-glitch.jpg`, `.nojekyll` | лендинг и канал обновлений на GitHub Pages |
-| `.github/` | шаблоны обращений и CI (GitHub Actions) |
+| `index.html`, `site.css`, `stage.css`, `stage.js`, `landing.js`, `assets/`, `.nojekyll` | лендинг на GitHub Pages (parallax-сценарий и графика) |
+| `latest.json` | канал обновлений на GitHub Pages: подписанный Ed25519 манифест с SHA-256 |
+| `.github/` | шаблоны обращений, CI (GitHub Actions) и `dependabot.yml` |
 | `Cargo.toml`, `Cargo.lock` | манифест и зафиксированные зависимости (только crates.io) |
 
 ## Основные возможности

@@ -5,9 +5,6 @@
 # Internal specs, evidence and local tooling
 /.kiro/
 
-# Local landing-page WIP assets (not part of the published site yet)
-/assets/
-
 # Signing material and secrets — never commit
 /latest.json.tmp
 *.pfx

@@ -3,1308 +3,421 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Контур GX v1.0.2 — Защищённый браузер для Windows</title>
-  <meta name="description" content="Контур GX — локальный браузер на Rust и WebView2 для Windows 10/11 без телеметрии: Щит рекламы, Криптосейф Argon2id, Aurora Weather и боковые веб-панели." />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <style>
-    :root {
-      --bg: #020204;
-      --surface: #090a0e;
-      --surface-2: #11131a;
-      --ink: #ffffff;
-      --muted: #8b93a6;
-      --cyan: #4ee6ff;
-      --crimson: #ff334b;
-      --line: rgba(255, 255, 255, 0.14);
-      --line-strong: rgba(255, 255, 255, 0.34);
-      --sans: 'Space Grotesk', "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
-      --mono: 'JetBrains Mono', "Cascadia Code", Consolas, monospace;
-      --ease: cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-    html, body {
-      background: var(--bg);
-      color: var(--ink);
-      font-family: var(--sans);
-      line-height: 1.5;
-      -webkit-font-smoothing: antialiased;
-      max-width: 100%;
-      overflow-x: clip;
-    }
-
-    a { color: inherit; text-decoration: none; }
-    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-
-    :focus-visible {
-      outline: 2px solid var(--cyan);
-      outline-offset: 2px;
-    }
-
-    /* ═══ TOP HAIRLINE BAR ═══ */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      height: 62px;
-      background: rgba(2, 2, 4, 0.80);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border-bottom: 1px solid var(--line);
-    }
-
-    .topbar-inner {
-      max-width: 1360px;
-      height: 100%;
-      margin: 0 auto;
-      padding: 0 28px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 20px;
-    }
-
-    .brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 11px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      font-size: 13px;
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
-
-    .brand-mark {
-      width: 30px;
-      height: 30px;
-      border: 1px solid var(--line-strong);
-      border-radius: 2px;
-      display: grid;
-      place-items: center;
-      color: var(--cyan);
-      background: var(--surface);
-    }
-
-    .nav-links {
-      display: flex;
-      align-items: center;
-      gap: 24px;
-      font-family: var(--mono);
-      font-size: 11.5px;
-      letter-spacing: 0.10em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-
-    .nav-links a {
-      transition: color 150ms ease;
-    }
-
-    .nav-links a:hover {
-      color: var(--ink);
-    }
-
-    .nav-cta {
-      height: 34px;
-      padding: 0 14px;
-      border-radius: 2px;
-      border: 1px solid var(--line-strong);
-      background: var(--surface);
-      font-family: var(--mono);
-      font-size: 11px;
-      letter-spacing: 0.10em;
-      text-transform: uppercase;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      transition: border-color 150ms ease, background-color 150ms ease, transform 120ms ease;
-      white-space: nowrap;
-    }
-
-    .nav-cta:hover {
-      border-color: var(--cyan);
-      background: var(--surface-2);
-    }
-
-    .nav-cta:active {
-      transform: scale(0.98);
-    }
-
-    .nav-dot {
-      width: 6px;
-      height: 6px;
-      background: var(--cyan);
-    }
-
-    /* ═══ HERO STAGE ═══ */
-    .hero-stage {
-      position: relative;
-      min-height: clamp(640px, calc(100vh - 62px), 900px);
-      min-height: clamp(640px, calc(100dvh - 62px), 900px);
-      display: flex;
-      align-items: center;
-      overflow: hidden;
-      background: var(--bg);
-      border-bottom: 1px solid var(--line);
-    }
-
-    .hero-art {
-      position: absolute;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
-      overflow: hidden;
-    }
-
-    .hero-art img {
-      position: absolute;
-      right: 0;
-      top: 50%;
-      transform: translateY(-50%);
-      width: min(86vw, 1180px);
-      height: 100%;
-      object-fit: cover;
-      object-position: 60% center;
-      opacity: 0.96;
-      user-select: none;
-    }
-
-    .hero-art::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      background:
-        linear-gradient(90deg, #020204 0%, #020204 33%, rgba(2, 2, 4, 0.72) 45%, rgba(2, 2, 4, 0.08) 64%, rgba(2, 2, 4, 0.25) 100%),
-        linear-gradient(180deg, rgba(2, 2, 4, 0.75) 0%, transparent 16%, transparent 82%, #020204 100%);
-    }
-
-    #glitch-canvas {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 1;
-      pointer-events: none;
-    }
-
-    /* HUD Registration Frame */
-    .hud-frame {
-      position: absolute;
-      inset: 20px 26px;
-      z-index: 2;
-      pointer-events: none;
-    }
-
-    .hud-corner {
-      position: absolute;
-      width: 16px;
-      height: 16px;
-      border-color: rgba(255, 255, 255, 0.42);
-      border-style: solid;
-    }
-
-    .hud-corner.tl { top: 0; left: 0; border-width: 1px 0 0 1px; }
-    .hud-corner.tr { top: 0; right: 0; border-width: 1px 1px 0 0; }
-    .hud-corner.bl { bottom: 0; left: 0; border-width: 0 0 1px 1px; }
-    .hud-corner.br { bottom: 0; right: 0; border-width: 0 1px 1px 0; }
-
-    .hud-micro-tl {
-      position: absolute;
-      top: 44px;
-      left: 14px;
-      font-family: var(--mono);
-      font-size: 10px;
-      line-height: 1.65;
-      letter-spacing: 0.26em;
-      text-transform: uppercase;
-      color: rgba(255, 255, 255, 0.70);
-    }
-
-    .hud-micro-tl .dots {
-      margin-top: 6px;
-      letter-spacing: 0.4em;
-      color: var(--muted);
-    }
-
-    .hud-cross-tr {
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      font-family: var(--mono);
-      font-size: 11px;
-      line-height: 1.45;
-      color: rgba(255, 255, 255, 0.65);
-      text-align: center;
-    }
-
-    .hud-loading-bl {
-      position: absolute;
-      left: 14px;
-      bottom: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 7px;
-      font-family: var(--mono);
-      font-size: 10px;
-      letter-spacing: 0.24em;
-      color: rgba(255, 255, 255, 0.68);
-      text-transform: uppercase;
-    }
-
-    .hud-bar-track {
-      width: 146px;
-      height: 7px;
-      border: 1px solid rgba(255, 255, 255, 0.48);
-      padding: 1px;
-      display: flex;
-      align-items: center;
-    }
-
-    .hud-bar-fill {
-      width: 34%;
-      height: 100%;
-      background: #ffffff;
-    }
-
-    /* Hero Content */
-    .hero-inner {
-      position: relative;
-      z-index: 3;
-      width: 100%;
-      max-width: 1360px;
-      min-width: 0;
-      margin: 0 auto;
-      padding: 64px 56px 76px;
-    }
-
-    .hero-copy {
-      width: 100%;
-      max-width: 560px;
-      min-width: 0;
-    }
-
-    .glitch-title {
-      position: relative;
-      font-size: clamp(46px, 6.2vw, 76px);
-      font-weight: 700;
-      line-height: 0.94;
-      letter-spacing: -0.03em;
-      text-transform: uppercase;
-      color: var(--ink);
-      text-shadow:
-        -2px 0 0 rgba(78, 230, 255, 0.68),
-        2px 0 0 rgba(255, 51, 75, 0.65);
-      animation: glitchSlice 6.5s infinite;
-    }
-
-    .glitch-sub {
-      margin-top: 12px;
-      font-family: var(--mono);
-      font-size: clamp(16px, 1.9vw, 22px);
-      font-weight: 500;
-      letter-spacing: 0.44em;
-      text-transform: uppercase;
-      color: rgba(255, 255, 255, 0.92);
-    }
-
-    .manifesto-box {
-      margin-top: 26px;
-      display: inline-block;
-      padding: 12px 18px;
-      border: 1px solid rgba(255, 255, 255, 0.42);
-      background: rgba(2, 2, 4, 0.72);
-      font-family: var(--mono);
-      font-size: 12.5px;
-      line-height: 1.55;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      color: #ffffff;
-    }
-
-    .manifesto-box strong {
-      color: var(--crimson);
-      font-weight: 600;
-    }
-
-    .hero-lead {
-      margin-top: 20px;
-      max-width: 490px;
-      font-size: 15px;
-      line-height: 1.6;
-      color: #b7bfcf;
-    }
-
-    .cta-row {
-      margin-top: 26px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-    }
-
-    .btn-primary, .btn-secondary {
-      height: 48px;
-      padding: 0 22px;
-      border-radius: 2px;
-      font-family: var(--mono);
-      font-size: 12.5px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      transition: transform 120ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
-    }
-
-    .btn-primary {
-      background: #ffffff;
-      color: #020204;
-      border: 1px solid #ffffff;
-    }
-
-    .btn-primary:hover {
-      box-shadow: -3px 0 0 var(--cyan), 3px 0 0 var(--crimson);
-      transform: translateY(-1px);
-    }
-
-    .btn-primary:active,
-    .btn-secondary:active {
-      transform: scale(0.98);
-    }
-
-    .btn-secondary {
-      background: rgba(9, 10, 14, 0.84);
-      color: #ffffff;
-      border: 1px solid var(--line-strong);
-    }
-
-    .btn-secondary:hover {
-      border-color: var(--cyan);
-      background: var(--surface-2);
-      transform: translateY(-1px);
-    }
-
-    .btn-meta {
-      font-weight: 400;
-      font-size: 11px;
-      opacity: 0.72;
-    }
-
-    .hash-strip {
-      margin-top: 16px;
-      display: inline-flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 12px;
-      border: 1px solid var(--line);
-      border-radius: 2px;
-      background: rgba(9, 10, 14, 0.82);
-      font-family: var(--mono);
-      font-size: 11px;
-      color: var(--muted);
-      max-width: 100%;
-    }
-
-    .hash-val {
-      color: var(--ink);
-      overflow-wrap: anywhere;
-      word-break: break-all;
-      min-width: 0;
-    }
-
-    .copy-btn {
-      padding: 3px 9px;
-      border: 1px solid var(--line-strong);
-      border-radius: 2px;
-      background: var(--surface-2);
-      color: var(--ink);
-      font-family: var(--mono);
-      font-size: 10.5px;
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      transition: border-color 140ms ease, color 140ms ease;
-    }
-
-    .copy-btn:hover {
-      border-color: var(--cyan);
-      color: var(--cyan);
-    }
-
-    /* ═══ SECTIONS COMMON ═══ */
-    .section {
-      max-width: 1360px;
-      margin: 0 auto;
-      padding: 72px 56px;
-      border-bottom: 1px solid var(--line);
-    }
-
-    .sec-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 30px;
-    }
-
-    .sec-kicker {
-      font-family: var(--mono);
-      font-size: 11px;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      color: var(--cyan);
-      margin-bottom: 8px;
-    }
-
-    .sec-title {
-      font-size: clamp(24px, 3vw, 34px);
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-
-    .sec-note {
-      font-family: var(--mono);
-      font-size: 11.5px;
-      color: var(--muted);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
-    /* ═══ INTERACTIVE ARCHITECTURE SPEC ═══ */
-    .spec-tabs {
-      position: relative;
-      display: flex;
-      flex-wrap: wrap;
-      border-bottom: 1px solid var(--line);
-      gap: 4px;
-    }
-
-    .spec-tab {
-      position: relative;
-      padding: 13px 18px;
-      font-family: var(--mono);
-      font-size: 11.5px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--muted);
-      transition: color 160ms ease, background-color 160ms ease;
-    }
-
-    .spec-tab:hover {
-      color: var(--ink);
-      background: rgba(255, 255, 255, 0.03);
-    }
-
-    .spec-tab.active {
-      color: var(--ink);
-    }
-
-    .spec-tab.active::after {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      bottom: -1px;
-      height: 2px;
-      background: var(--cyan);
-      box-shadow: 0 0 10px rgba(78, 230, 255, 0.45);
-    }
-
-    .spec-panel {
-      display: grid;
-      grid-template-columns: 1.15fr 1fr;
-      border: 1px solid var(--line);
-      border-top: 0;
-      background: var(--surface);
-      animation: panelFade 220ms var(--ease);
-    }
-
-    .spec-panel > *,
-    .install-grid > * {
-      min-width: 0;
-    }
-
-    .spec-left {
-      padding: 32px;
-      border-right: 1px solid var(--line);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 20px;
-    }
-
-    .spec-tag {
-      font-family: var(--mono);
-      font-size: 11px;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--crimson);
-    }
-
-    .spec-left h3 {
-      margin-top: 8px;
-      font-size: 24px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-    }
-
-    .spec-left p {
-      margin-top: 12px;
-      font-size: 15px;
-      color: #c1c8d6;
-      line-height: 1.65;
-      max-width: 540px;
-    }
-
-    .spec-metrics {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 24px;
-      padding-top: 18px;
-      border-top: 1px solid var(--line);
-    }
-
-    .spec-metric-val {
-      font-family: var(--mono);
-      font-size: 17px;
-      font-weight: 600;
-      color: var(--cyan);
-    }
-
-    .spec-metric-lbl {
-      font-family: var(--mono);
-      font-size: 10.5px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-top: 3px;
-    }
-
-    .spec-right {
-      padding: 32px;
-      background: #050609;
-      font-family: var(--mono);
-      font-size: 12.5px;
-      line-height: 1.75;
-      color: #cbd5e1;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 16px;
-    }
-
-    .spec-code-head {
-      display: flex;
-      justify-content: space-between;
-      color: var(--muted);
-      font-size: 11px;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      border-bottom: 1px solid var(--line);
-      padding-bottom: 10px;
-    }
-
-    .spec-list {
-      list-style: none;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .spec-list li::before {
-      content: "› ";
-      color: var(--cyan);
-    }
-
-    .spec-shortcut {
-      padding: 10px 12px;
-      border: 1px solid var(--line);
-      background: var(--surface);
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      font-size: 11.5px;
-    }
-
-    .spec-shortcut strong {
-      color: var(--ink);
-    }
-
-    .cap-strip {
-      margin-top: 18px;
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      border: 1px solid var(--line);
-    }
-
-    .cap-cell {
-      padding: 16px 18px;
-      border-right: 1px solid var(--line);
-      background: rgba(9, 10, 14, 0.7);
-    }
-
-    .cap-cell:last-child { border-right: 0; }
-
-    .cap-cell-k {
-      font-family: var(--mono);
-      font-size: 10.5px;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--muted);
-    }
-
-    .cap-cell-v {
-      margin-top: 6px;
-      font-size: 14px;
-      font-weight: 600;
-      color: var(--ink);
-    }
-
-    /* ═══ INSTALL & VERIFY HUD ═══ */
-    .install-grid {
-      display: grid;
-      grid-template-columns: 1.15fr 1fr;
-      border: 1px solid var(--line);
-      background: var(--surface);
-    }
-
-    .install-steps {
-      padding: 32px;
-      border-right: 1px solid var(--line);
-      display: flex;
-      flex-direction: column;
-      gap: 20px;
-    }
-
-    .step-row {
-      display: grid;
-      grid-template-columns: 42px 1fr;
-      gap: 14px;
-      align-items: start;
-    }
-
-    .step-idx {
-      height: 32px;
-      border: 1px solid var(--line-strong);
-      font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--cyan);
-      display: grid;
-      place-items: center;
-      background: var(--bg);
-    }
-
-    .step-title {
-      font-size: 15px;
-      font-weight: 600;
-    }
-
-    .step-desc {
-      margin-top: 4px;
-      font-size: 13.5px;
-      color: var(--muted);
-      line-height: 1.55;
-    }
-
-    .install-sys {
-      padding: 32px;
-      background: #050609;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 18px;
-    }
-
-    .sys-table {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      font-family: var(--mono);
-      font-size: 12px;
-    }
-
-    .sys-row {
-      display: flex;
-      justify-content: space-between;
-      gap: 12px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    .sys-row span:first-child { color: var(--muted); }
-    .sys-row span:last-child { color: var(--ink); text-align: right; }
-
-    .cmd-box {
-      border: 1px solid var(--line);
-      background: var(--surface);
-      padding: 12px 14px;
-      font-family: var(--mono);
-      font-size: 11.5px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      overflow-wrap: anywhere;
-      word-break: break-all;
-      min-width: 0;
-    }
-
-    /* ═══ FOOTER ═══ */
-    footer {
-      max-width: 1360px;
-      margin: 0 auto;
-      padding: 28px 56px 40px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      font-family: var(--mono);
-      font-size: 11.5px;
-      letter-spacing: 0.06em;
-      color: var(--muted);
-    }
-
-    .footer-links {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 18px;
-      color: var(--ink);
-    }
-
-    .footer-links a:hover {
-      color: var(--cyan);
-    }
-
-    /* ═══ ANIMATIONS ═══ */
-    @keyframes glitchSlice {
-      0%, 92%, 100% { transform: none; }
-      93% { transform: translate(-2px, 0); }
-      94% { transform: translate(2px, 1px); }
-      95% { transform: none; }
-    }
-
-    @keyframes panelFade {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: none; }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation: none !important;
-        transition: none !important;
-      }
-      #glitch-canvas { display: none; }
-    }
-
-    /* ═══ RESPONSIVE ═══ */
-    @media (max-width: 980px) {
-      .hero-inner, .section, footer { padding-left: 28px; padding-right: 28px; }
-      .spec-panel, .install-grid { grid-template-columns: 1fr; }
-      .spec-left, .install-steps { border-right: 0; border-bottom: 1px solid var(--line); }
-      .cap-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .cap-cell { border-bottom: 1px solid var(--line); }
-    }
-
-    @media (max-width: 720px) {
-      .topbar-inner { padding: 0 14px; gap: 10px; }
-      .brand { font-size: 12px; letter-spacing: 0.10em; gap: 8px; }
-      .nav-cta { padding: 0 10px; font-size: 10px; letter-spacing: 0.06em; }
-      .nav-links { display: none; }
-      .hero-stage { min-height: auto; padding: 36px 0 52px; }
-      .hero-art img {
-        width: 100%;
-        object-position: 66% center;
-        opacity: 0.42;
-      }
-      .hero-art::after {
-        background: linear-gradient(180deg, rgba(2,2,4,0.82) 0%, rgba(2,2,4,0.68) 55%, #020204 100%);
-      }
-      .hud-frame { inset: 10px; }
-      .hud-micro-tl, .hud-loading-bl { display: none; }
-      .hero-inner { padding: 32px 18px 18px; }
-      .glitch-sub { letter-spacing: 0.28em; }
-      .manifesto-box { font-size: 11px; letter-spacing: 0.12em; }
-      .hash-strip { display: flex; width: 100%; }
-      .hash-val { flex: 1 1 100%; }
-      .section { padding: 44px 18px; }
-      .cap-strip { grid-template-columns: 1fr; }
-      .cap-cell { border-right: 0; }
-      footer { padding: 24px 18px 34px; }
-    }
-  </style>
+  <title>Контур GX v1.0.2 — защищённый браузер для Windows 10/11</title>
+  <meta name="description" content="Контур GX — локальный браузер на Rust и WebView2 для Windows 10/11 x64 без телеметрии: Щит от рекламы, Криптосейф Argon2id + XChaCha20-Poly1305, Aurora Weather, живые обои и боковые панели. v1.0.2, бесплатно, source-available." />
+  <meta name="theme-color" content="#0b0b0d" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Контур GX v1.0.2 — приватный браузер для Windows" />
+  <meta property="og:description" content="Щит от рекламы, Криптосейф, Aurora Weather и боковые панели. Rust + WebView2, без телеметрии. Скачать бесплатно для Windows 10/11 x64." />
+  <meta property="og:locale" content="ru_RU" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ffb224'/%3E%3Cpath d='M16 5l8.5 4.8v6.4c0 5-3.4 8.7-8.5 10.8-5.1-2.1-8.5-5.8-8.5-10.8V9.8z' fill='%231a1308'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./stage.css" />
+  <link rel="stylesheet" href="./site.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-inner">
-      <a class="brand" href="#">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polygon points="12 2 20 7 20 17 12 22 4 17 4 7"/>
-            <circle cx="12" cy="12" r="3"/>
-          </svg>
-        </span>
-        <span>КОНТУР GX</span>
-      </a>
 
-      <nav class="nav-links" aria-label="Навигация">
-        <a href="#features">Архитектура</a>
-        <a href="#install">Установка</a>
-        <a href="https://github.com/n8gpt74-alt/Kontur/releases" target="_blank" rel="noopener">Релизы</a>
-        <a href="https://github.com/n8gpt74-alt/Kontur" target="_blank" rel="noopener">Исходники</a>
-        <a href="https://github.com/n8gpt74-alt/Kontur/issues/new/choose" target="_blank" rel="noopener">Обратная связь</a>
-      </nav>
+<a class="skip-link" href="#install" data-go="install">Перейти к установке</a>
 
-      <a class="nav-cta" href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-setup-1.0.2.exe">
-        <span class="nav-dot" aria-hidden="true"></span>
-        <span>v1.0.2 · Win x64</span>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#top" data-go="top" aria-label="Контур GX — в начало">
+      <span class="brand-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l7.5 4.2v5.6c0 4.4-3 7.7-7.5 9.5-4.5-1.8-7.5-5.1-7.5-9.5V7.2z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/></svg></span>
+      <span>Контур <b>GX</b></span>
+    </a>
+    <nav class="topnav" aria-label="Разделы лендинга">
+      <a href="#shield" data-go="shield">Щит</a>
+      <a href="#vault" data-go="vault">Криптосейф</a>
+      <a href="#weather" data-go="weather">Погода</a>
+      <a href="#panels" data-go="panels">Панели</a>
+      <a href="#import" data-go="import">Переезд</a>
+      <a href="#install" data-go="install">Установка</a>
+    </nav>
+    <div class="topbar-actions">
+      <a class="topbar-src" href="https://github.com/n8gpt74-alt/Kontur" target="_blank" rel="noopener">Исходники</a>
+      <a class="btn btn-primary btn-sm" href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-setup-1.0.2.exe" target="_blank" rel="noopener">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19.5h16"/></svg>
+        <span class="cta-full">Скачать v1.0.2</span><span class="cta-short">v1.0.2</span>
       </a>
     </div>
-  </header>
+  </div>
+  <div class="top-progress" aria-hidden="true"><i></i></div>
+</header>
 
-  <main>
-    <section class="hero-stage" aria-label="Контур GX — главный экран">
-      <div class="hero-art" aria-hidden="true">
-        <img src="./hero-glitch.jpg" alt="" loading="eager" decoding="async" />
+<main id="main">
+<section id="story" data-ps data-static-height="600" aria-label="Контур GX — возможности браузера">
+  <div class="ps-stage">
+
+    <!-- 00 · Обложка -->
+    <section class="ps-scene scene-hero" id="top" data-hold="1.08" data-pose="68 50 88 -1" data-pose-sm="50 73 90 0" aria-labelledby="t-hero">
+      <div class="bg-grid" data-move="5 -4 1.04 1.08 14" aria-hidden="true"></div>
+      <div class="glow" style="width:62vw;height:62vw;right:-14vw;top:-26vw;background:radial-gradient(circle,rgba(255,170,40,.26),transparent 62%)" data-move="-6 4 1 1.1 20" aria-hidden="true"></div>
+      <div class="glow" style="width:46vw;height:46vw;left:-18vw;bottom:-24vw;background:radial-gradient(circle,rgba(111,227,193,.12),transparent 62%)" data-move="6 -4 1 1.08 14" aria-hidden="true"></div>
+      <div class="hero-ghost" data-move="10 -4 1.02 1.06 22" aria-hidden="true">GX</div>
+
+      <div class="ps-copy hero-copy">
+        <p class="kicker">Локальный браузер · Windows 10/11 x64</p>
+        <h1 class="hero-h1" id="t-hero">Контур <span>GX</span></h1>
+        <p class="hero-tagline">Приватный браузер на Rust и WebView2. Ваш интернет — только ваш.</p>
+        <p class="lead">Щит от рекламы и слежки, Криптосейф для паролей и Aurora Weather прямо на новой вкладке. <b>Без телеметрии и аккаунтов</b> — всё хранится локально.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-setup-1.0.2.exe" target="_blank" rel="noopener">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19.5h16"/></svg>
+            Скачать для Windows
+            <span class="btn-meta">17,9 МБ</span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-portable.zip" target="_blank" rel="noopener">Portable .zip <span class="btn-meta">14,1 МБ</span></a>
+        </div>
+        <p class="hero-note">
+          <span class="dot" aria-hidden="true"></span>
+          <span>Бесплатно · v1.0.2</span>
+          <span aria-hidden="true">·</span>
+          <span>SHA-256: <a href="#install" data-go="install" aria-label="Контрольные суммы SHA-256 в разделе установки">06d0a7b4…4eeb</a></span>
+        </p>
       </div>
-      <canvas id="glitch-canvas" aria-hidden="true"></canvas>
 
-      <div class="hud-frame" aria-hidden="true">
-        <span class="hud-corner tl"></span>
-        <span class="hud-corner tr"></span>
-        <span class="hud-corner bl"></span>
-        <span class="hud-corner br"></span>
-
-        <div class="hud-micro-tl">
-          ×<br />
-          ПРИВАТНОСТЬ<br />
-          НЕ<br />
-          ОПЦИЯ
-          <div class="dots">· · · ·</div>
+      <div class="ps-hero hero-window" aria-hidden="true">
+        <div class="tilt">
+          <figure class="browser-frame">
+            <img src="./assets/shots/newtab.webp" width="1600" height="874" alt="" decoding="async" fetchpriority="high" />
+          </figure>
+          <span class="float-chip fc-1"><span class="pulse"></span> Щит <b>14820 правил</b></span>
+          <span class="float-chip fc-2">Погода <b>Open-Meteo</b></span>
+          <span class="float-chip fc-3">Криптосейф <b>Argon2id</b></span>
         </div>
+      </div>
+    </section>
 
-        <div class="hud-cross-tr">
-          ×<br />×<br />×
+    <!-- 01 · Новая вкладка -->
+    <section class="ps-scene scene-newtab" id="newtab" data-cut="iris" data-origin="70 50" data-origin-sm="50 66" data-hold="1" data-pose="70 51 88 -2" data-pose-sm="50 75 90 0" aria-labelledby="t-newtab">
+      <img class="ps-plane" src="./assets/walls/lions.webp" width="1344" height="756" alt="" data-move="-5 0 1.08 1.08 18" data-move-sm="-2 0 1.06 1.06 8" decoding="async" />
+      <div class="shade shade-left" aria-hidden="true"></div>
+      <div class="glow" style="width:50vw;height:50vw;right:-10vw;top:-18vw;background:radial-gradient(circle,rgba(255,150,40,.2),transparent 64%)" data-move="-6 4 1 1.1 16" aria-hidden="true"></div>
+
+      <div class="ps-copy">
+        <p class="kicker">01 · Новая вкладка</p>
+        <h2 class="h2" id="t-newtab">Живые обои <span class="hl">без тормозов</span></h2>
+        <p class="lead">Четыре встроенные сцены — Львы, Кибер, Тень и Маг — идут в 60 fps. Или поставьте своё видео <b>.mp4</b> либо картинку фоном новой вкладки.</p>
+        <ul class="list">
+          <li><b>Умное кадрирование</b> Авто / На весь экран / Кинотеатр и зум 1.0–2.2×.</li>
+          <li><b><kbd>H</kbd> — «Чистый кадр»</b>: прячет интерфейс, оставляя обои.</li>
+          <li><b>Поиск Google</b> по умолчанию, DuckDuckGo (<code>!d</code>), бэнги <code>!y</code>, <code>!g</code>, <code>!wb</code>, <code>!oz</code> и исправление раскладки.</li>
+        </ul>
+      </div>
+
+      <div class="ps-hero deck" aria-hidden="true">
+        <figure class="deck-card dc-4"><img src="./assets/walls/shadow.webp" width="576" height="1024" alt="" decoding="async" /><figcaption>Тень</figcaption></figure>
+        <figure class="deck-card dc-3"><img src="./assets/walls/cyber.webp" width="720" height="1280" alt="" decoding="async" /><figcaption>Кибер</figcaption></figure>
+        <figure class="deck-card dc-2"><img src="./assets/walls/mage.webp" width="1344" height="756" alt="" decoding="async" /><figcaption>Маг</figcaption></figure>
+        <figure class="deck-card dc-1"><img src="./assets/walls/lions.webp" width="1344" height="756" alt="" decoding="async" /><figcaption>Львы</figcaption></figure>
+      </div>
+    </section>
+
+    <!-- 02 · Щит -->
+    <section class="ps-scene scene-shield" id="shield" data-cut="slice" data-hold="0.98" data-pose="72 50 92 -1.5" data-pose-sm="50 75 90 0" aria-labelledby="t-shield">
+      <div class="bg-grid" data-move="6 -4 1.04 1.08 16" aria-hidden="true"></div>
+      <div class="glow" style="width:56vw;height:56vw;right:-8vw;top:-10vw;background:radial-gradient(circle,rgba(255,170,40,.2),transparent 64%)" data-move="-7 5 1 1.1 18" aria-hidden="true"></div>
+      <div class="shield-ring" data-move="0 -6 1 1 18" aria-hidden="true"></div>
+      <div class="req-stream" aria-hidden="true"><div class="req-track" id="req-track" data-move="0 -26 1 1 8"></div></div>
+
+      <div class="ps-copy">
+        <p class="kicker">02 · Щит</p>
+        <h2 class="h2" id="t-shield">Щит, который <span class="hl">не спит</span></h2>
+        <p class="lead">Локальный HTTP/HTTPS-прокси отсекает рекламу и трекеры до загрузки страницы — прямо на вашей машине.</p>
+        <ul class="list">
+          <li><b>Анти-SSRF:</b> страница не достучится до локальной сети.</li>
+          <li><b>IDN-фишинг:</b> перехват поддельных Punycode-доменов <code>xn--</code>.</li>
+          <li><b>HTTPS-Only, Force Dark</b> и косметическое скрытие рекламных блоков.</li>
+          <li><b>Журнал блокировок</b>, стрим-режим маскировки и иконка Щита в омнибоксе.</li>
+        </ul>
+      </div>
+
+      <div class="ps-hero shield-hero" aria-hidden="true">
+        <div class="tilt">
+          <figure class="shot-card"><img src="./assets/shots/shield.webp" width="600" height="622" alt="" decoding="async" /></figure>
+          <span class="float-chip sh-1"><span class="status-dot"></span> Правил в базе <b>14820</b></span>
+          <span class="float-chip sh-2"><span class="status-dot mint"></span> Заблокировано <b>47</b></span>
         </div>
+      </div>
+    </section>
 
-        <div class="hud-loading-bl">
-          <span>СИСТЕМА // v1.0.2 · WINDOWS X64</span>
-          <div class="hud-bar-track">
-            <div class="hud-bar-fill"></div>
+    <!-- 03 · Криптосейф -->
+    <section class="ps-scene scene-vault" id="vault" data-cut="doors" data-hold="1.02" data-pose="72 49 91 1" data-pose-sm="50 75 90 0" aria-labelledby="t-vault">
+      <div class="glow" style="width:54vw;height:54vw;right:-8vw;top:-12vw;background:radial-gradient(circle,rgba(255,170,40,.2),transparent 64%)" data-move="6 4 1 1.1 18" aria-hidden="true"></div>
+      <div class="glow" style="width:36vw;height:36vw;left:-12vw;bottom:-16vw;background:radial-gradient(circle,rgba(123,216,255,.08),transparent 62%)" data-move="-5 -4 1 1.08 12" aria-hidden="true"></div>
+      <div class="cipher-rain" aria-hidden="true"><div class="cipher-track" id="cipher-track" data-move="0 -10 1 1 6"></div></div>
+
+      <div class="ps-copy">
+        <p class="kicker">03 · Криптосейф</p>
+        <h2 class="h2" id="t-vault">Пароли, которые <span class="hl">не утекут</span></h2>
+        <p class="lead">Криптосейф шифрует пароли и TOTP-коды на вашем диске. Ключ не покидает устройство — сетевого кода в сейфе нет.</p>
+        <ul class="list">
+          <li><b>Argon2id + XChaCha20-Poly1305</b> — мастер-пароль превращается в ключ шифрования.</li>
+          <li><b>Генератор паролей и TOTP 2FA</b> — коды в реальном времени.</li>
+          <li><b><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></b> — быстрое автозаполнение на активной вкладке.</li>
+          <li><b>Автоблокировка по таймеру</b> и бэкапы <code>.vault</code> с проверкой SHA-256.</li>
+        </ul>
+      </div>
+
+      <div class="ps-hero vault-hero" aria-hidden="true">
+        <div class="tilt">
+          <figure class="shot-vault"><img src="./assets/shots/vault.webp" width="678" height="508" alt="" decoding="async" /></figure>
+          <div class="vault-flow">мастер-пароль <i>→</i> <b>Argon2id</b> <i>→</i> ключ <i>→</i> <b>XChaCha20-Poly1305</b> <i>→</i> .vault</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 · Aurora Weather -->
+    <section class="ps-scene scene-weather" id="weather" data-cut="wave" data-hold="0.98" data-pose="70 50 89 -1.2" data-pose-sm="50 74 90 0" aria-labelledby="t-weather">
+      <img class="ps-plane" src="./assets/storm.webp" width="1600" height="1200" alt="" data-move="-3 -2 1.08 1.08 16" data-move-sm="-2 0 1.06 1.06 8" decoding="async" />
+      <div class="shade shade-weather" aria-hidden="true"></div>
+
+      <div class="ps-copy">
+        <p class="kicker">04 · Aurora Weather</p>
+        <h2 class="h2" id="t-weather">Погода на <span class="hl">новой вкладке</span></h2>
+        <p class="lead">Aurora Weather открывается по адресу <code>kontur://weather</code>: текущая погода, 6-дневная температурная кривая и Liquid Glass поверх штормового фона.</p>
+        <div class="chips">
+          <span class="chip"><b>Open-Meteo</b></span>
+          <span class="chip"><b>IP + GPS</b> геолокация</span>
+          <span class="chip"><b>6 дней</b> прогноза</span>
+          <span class="chip">поиск и закрепление городов</span>
+        </div>
+      </div>
+
+      <div class="ps-hero weather-hero" aria-hidden="true">
+        <div class="tilt">
+          <figure class="browser-frame weather-frame"><img src="./assets/shots/weather.webp" width="1600" height="874" alt="" decoding="async" /></figure>
+          <svg class="wx-line" viewBox="0 0 220 46" fill="none" aria-hidden="true"><path class="wx-path" d="M2 34 C 22 10, 38 42, 58 28 S 94 6, 114 22 S 150 44, 170 24 S 200 8, 218 16" stroke="#ffc24b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span class="float-chip w-1"><span class="status-dot"></span> <b>Open-Meteo</b> · 6 дней</span>
+          <span class="float-chip w-2">Геолокация <b>IP + GPS</b></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 · Боковые панели -->
+    <section class="ps-scene scene-panels" id="panels" data-cut="panel" data-hold="1" data-pose="71 50 92 0" data-pose-sm="50 75 90 0" aria-labelledby="t-panels">
+      <div class="bg-grid" data-move="-5 -3 1.04 1.08 14" aria-hidden="true"></div>
+      <div class="glow" style="width:54vw;height:54vw;right:-8vw;top:-12vw;background:radial-gradient(circle,rgba(255,170,40,.18),transparent 64%)" data-move="-6 4 1 1.1 16" aria-hidden="true"></div>
+      <div class="glow" style="width:38vw;height:38vw;left:-12vw;bottom:-18vw;background:radial-gradient(circle,rgba(123,216,255,.08),transparent 62%)" data-move="5 -4 1 1.08 12" aria-hidden="true"></div>
+
+      <div class="ps-copy">
+        <p class="kicker">05 · Рабочее пространство</p>
+        <h2 class="h2" id="t-panels">Всё нужное <span class="hl">под рукой</span></h2>
+        <p class="lead">Боковые панели, Split View и три рабочих пространства — в одном окне, без десятка вкладок.</p>
+        <ul class="list">
+          <li><b>9 сервисов в панели:</b> Telegram, MAX, ВКонтакте, Яндекс Музыка, Кинопоиск, DeepSeek AI, Qwen AI, Алиса AI и Госуслуги.</li>
+          <li><b>Ширина 420 или 560 px</b> и Split View 50/50 — два окна рядом.</li>
+          <li><b>Палитра команд <kbd>Ctrl</kbd>+<kbd>K</kbd></b>, режим чтения и Picture-in-Picture.</li>
+        </ul>
+      </div>
+
+      <div class="ps-hero panels-hero" aria-hidden="true">
+        <div class="workspace tilt">
+          <div class="ws-page">
+            <div class="ws-bar"><i></i><i></i><i></i><span>kontur://newtab</span></div>
+            <img src="./assets/shots/newtab.webp" width="1600" height="874" alt="" decoding="async" />
+            <span class="ws-split">SPLIT VIEW · 50/50</span>
+          </div>
+          <div class="ws-panel" data-move="0 1 1 1 6">
+            <div class="ws-panel-head"><b>Панели</b><span>9 сервисов <span class="ws-px">· 560 px</span></span></div>
+            <ul class="ws-list">
+              <li><i class="av av-tg">TG</i>Telegram</li>
+              <li><i class="av av-max">MX</i>MAX</li>
+              <li><i class="av av-vk">VK</i>ВКонтакте</li>
+              <li><i class="av av-mu">МУЗ</i>Яндекс Музыка</li>
+              <li><i class="av av-kp">КП</i>Кинопоиск</li>
+              <li><i class="av av-ds">DS</i>DeepSeek AI</li>
+              <li><i class="av av-qw">QW</i>Qwen AI</li>
+              <li><i class="av av-al">АЛ</i>Алиса AI</li>
+              <li><i class="av av-gs">ГС</i>Госуслуги</li>
+            </ul>
           </div>
         </div>
       </div>
+    </section>
 
-      <div class="hero-inner">
-        <div class="hero-copy">
-          <h1 class="glitch-title">КОНТУР</h1>
-          <div class="glitch-sub">БРАУЗЕР</div>
+    <!-- 06 · Переезд и расширения -->
+    <section class="ps-scene scene-import" id="import" data-cut="fade" data-hold="0.98" data-pose="71 50 91 0" data-pose-sm="50 75 90 0" aria-labelledby="t-import">
+      <div class="bg-grid" data-move="5 -3 1.04 1.08 14" aria-hidden="true"></div>
+      <div class="glow" style="width:52vw;height:52vw;right:-8vw;top:-12vw;background:radial-gradient(circle,rgba(123,216,255,.1),transparent 64%)" data-move="-6 4 1 1.1 16" aria-hidden="true"></div>
+      <div class="glow" style="width:40vw;height:40vw;left:-12vw;bottom:-16vw;background:radial-gradient(circle,rgba(255,178,36,.13),transparent 62%)" data-move="5 -4 1 1.08 12" aria-hidden="true"></div>
 
-          <div class="manifesto-box">
-            НЕ ВСЁ В СЕТИ — <strong>РЕАЛЬНО</strong>
+      <div class="ps-copy">
+        <p class="kicker">06 · Переезд и расширения</p>
+        <h2 class="h2" id="t-import">Переехать <span class="hl">легко</span></h2>
+        <p class="lead">Импорт закладок и свежей истории из шести браузеров в один клик, пароли — из стандартного CSV.</p>
+        <ul class="list">
+          <li><b>Chrome, Яндекс, Edge, Opera, Opera GX, Brave</b> — импорт из каждого.</li>
+          <li><b>Расширения Chromium:</b> CRX2/CRX3, Chrome Web Store и Edge Add-ons, встроенные UserScripts.</li>
+          <li><b><code>.gxprofile.json</code></b> — экспорт и восстановление всего профиля одним файлом.</li>
+        </ul>
+      </div>
+
+      <div class="ps-hero import-hero" aria-hidden="true">
+        <div class="migrate tilt">
+          <div class="mig-card">
+            <span class="mig-head">Откуда переехать</span>
+            <div class="mig-grid"><span>Chrome</span><span>Яндекс</span><span>Edge</span><span>Opera</span><span>Opera GX</span><span>Brave</span></div>
           </div>
+          <div class="mig-arrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v15M6 13l6 6 6-6"/></svg></div>
+          <div class="mig-card mig-target">
+            <span class="mig-brand"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l7.5 4.2v5.6c0 4.4-3 7.7-7.5 9.5-4.5-1.8-7.5-5.1-7.5-9.5V7.2z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/></svg> Контур GX</span>
+            <span class="mig-note">закладки · история · CSV-пароли<br>.gxprofile.json</span>
+          </div>
+          <div class="mig-card">
+            <span class="mig-head">Расширения</span>
+            <div class="mig-ext"><span class="chip">CRX2 / CRX3</span><span class="chip">Chrome Web Store</span><span class="chip">Edge Add-ons</span><span class="chip">UserScripts</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-          <p class="hero-lead">
-            Локальный защищённый браузер на Rust и WebView2 для Windows 10/11 без телеметрии: Щит рекламы, Криптосейф Argon2id, Aurora Weather и боковые веб-панели.
+    <!-- 07 · Установка -->
+    <section class="ps-scene scene-install" id="install" data-cut="slice" data-hold="1" aria-labelledby="t-install">
+      <div class="install-orb" data-move="0 0 1 1.04 12" aria-hidden="true"></div>
+
+      <div class="ps-copy install-copy">
+        <p class="kicker">07 · Установка</p>
+        <h2 class="h2" id="t-install">Готовы закрыть <span class="hl">периметр?</span></h2>
+        <p class="lead">Один установщик для Windows 10/11 x64. Без прав администратора: браузер ставится в <code>%LOCALAPPDATA%\Programs\KonturGX</code>, создаёт ярлыки в «Пуск» и на рабочем столе.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary" href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-setup-1.0.2.exe" target="_blank" rel="noopener">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 19.5h16"/></svg>
+            Скачать установщик
+            <span class="btn-meta">17,9 МБ · .exe</span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-portable.zip" target="_blank" rel="noopener">Portable <span class="btn-meta">14,1 МБ · .zip</span></a>
+        </div>
+        <div class="hash-block">
+          <div class="hash-row">
+            <span class="hash-lbl">SHA-256 · .exe</span>
+            <code id="sha-exe">06d0a7b4f7ddfbbe95ce9732892bede2b028925ae644b1aa359e32a3cc154eeb</code>
+            <button class="copy-btn" type="button" data-copy="sha-exe" data-label="Копировать">Копировать</button>
+          </div>
+          <div class="hash-row">
+            <span class="hash-lbl">SHA-256 · .zip</span>
+            <code id="sha-zip">e2554ed2bf2254d1f5c60d892e9323e2c99d4e2a6b4336913d36a3c923ea89ee</code>
+            <button class="copy-btn" type="button" data-copy="sha-zip" data-label="Копировать">Копировать</button>
+          </div>
+          <p class="hash-links">
+            <a href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS.txt</a>
+            <span aria-hidden="true">·</span>
+            <a href="https://github.com/n8gpt74-alt/Kontur" target="_blank" rel="noopener">Исходный код на GitHub</a>
           </p>
-
-          <div class="cta-row">
-            <a class="btn-primary" href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-setup-1.0.2.exe">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-                <polyline points="7 10 12 15 17 10"/>
-                <line x1="12" y1="15" x2="12" y2="3"/>
-              </svg>
-              <span>Скачать .exe</span>
-              <span class="btn-meta">17.9 МБ</span>
-            </a>
-
-            <a class="btn-secondary" href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-portable.zip">
-              <span>Portable .zip</span>
-              <span class="btn-meta">14.1 МБ</span>
-            </a>
-          </div>
-
-          <div class="hash-strip">
-            <span>SHA-256:</span>
-            <code class="hash-val" id="exe-sha">06d0a7b4f7ddfbbe95ce9732892bede2b028925ae644b1aa359e32a3cc154eeb</code>
-            <button class="copy-btn" id="copy-sha-btn" type="button">Копировать</button>
-            <a href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/SHA256SUMS.txt" style="color:var(--cyan);">SHA256SUMS.txt</a>
-          </div>
         </div>
+        <a class="install-more" href="#details">Как установить и что делать со SmartScreen <span aria-hidden="true">↓</span></a>
       </div>
     </section>
 
-    <section class="section" id="features">
-      <div class="sec-head">
-        <div>
-          <div class="sec-kicker">01 // АРХИТЕКТУРА</div>
-          <h2 class="sec-title">Модули под капотом</h2>
-        </div>
-        <div class="sec-note">RUST CORE · ZERO TELEMETRY · LOCAL SQLITE</div>
-      </div>
+  </div>
+</section>
+</main>
 
-      <div class="spec-tabs" role="tablist" aria-label="Модули Контур GX">
-        <button class="spec-tab active" role="tab" aria-selected="true" data-spec="shield" type="button">01 Щит</button>
-        <button class="spec-tab" role="tab" aria-selected="false" data-spec="vault" type="button">02 Криптосейф</button>
-        <button class="spec-tab" role="tab" aria-selected="false" data-spec="weather" type="button">03 Aurora Weather</button>
-        <button class="spec-tab" role="tab" aria-selected="false" data-spec="panels" type="button">04 Панели и обои</button>
-        <button class="spec-tab" role="tab" aria-selected="false" data-spec="import" type="button">05 Переезд и CRX</button>
-      </div>
-
-      <div class="spec-panel" id="spec-panel" role="tabpanel">
-        <div class="spec-left">
-          <div>
-            <div class="spec-tag" id="spec-tag">ФИЛЬТРАЦИЯ ТРАФИКА</div>
-            <h3 id="spec-title">Локальный прокси-щит, анти-SSRF и защита от IDN-фишинга</h3>
-            <p id="spec-desc">
-              Встроенный HTTP/HTTPS-прокси отсекает рекламные и трекинговые домены до загрузки страницы, блокирует SSRF-обращения в локальную сеть и перехватывает поддельные Punycode-домены.
-            </p>
-          </div>
-          <div class="spec-metrics" id="spec-metrics">
-            <div>
-              <div class="spec-metric-val">HTTP/HTTPS</div>
-              <div class="spec-metric-lbl">Локальный фильтр</div>
-            </div>
-            <div>
-              <div class="spec-metric-val">IDN / SSRF</div>
-              <div class="spec-metric-lbl">Защита доменов</div>
-            </div>
-            <div>
-              <div class="spec-metric-val">Force Dark</div>
-              <div class="spec-metric-lbl">По каждому сайту</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="spec-right">
-          <div class="spec-code-head">
-            <span id="spec-module">MOD // SECURITY.RS + PROXY.RS</span>
-            <span>STATUS: ACTIVE</span>
-          </div>
-          <ul class="spec-list" id="spec-list">
-            <li>Косметическое скрытие рекламных блоков и журнал заблокированных запросов</li>
-            <li>Автоматический апгрейд HTTP → HTTPS и проверка сертификатов Минцифры</li>
-            <li>Стрим-режим: мгновенная маскировка личных данных и адресной строки</li>
-          </ul>
-          <div class="spec-shortcut">
-            <span id="spec-hint-label">Быстрое действие</span>
-            <strong id="spec-hint-val">Иконка Щита в омнибоксе</strong>
-          </div>
-        </div>
-      </div>
-
-      <div class="cap-strip">
-        <div class="cap-cell">
-          <div class="cap-cell-k">Движок</div>
-          <div class="cap-cell-v">Rust + WebView2</div>
-        </div>
-        <div class="cap-cell">
-          <div class="cap-cell-k">Шифрование</div>
-          <div class="cap-cell-v">Argon2id + XChaCha20</div>
-        </div>
-        <div class="cap-cell">
-          <div class="cap-cell-k">Расширения</div>
-          <div class="cap-cell-v">CRX / Web Store / JS</div>
-        </div>
-        <div class="cap-cell">
-          <div class="cap-cell-k">Встроенные страницы</div>
-          <div class="cap-cell-v">newtab + weather</div>
-        </div>
-        <div class="cap-cell">
-          <div class="cap-cell-k">Телеметрия</div>
-          <div class="cap-cell-v">0 байт в облако</div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section" id="install">
-      <div class="sec-head">
-        <div>
-          <div class="sec-kicker">02 // РАЗВЁРТЫВАНИЕ</div>
-          <h2 class="sec-title">Установка без прав администратора</h2>
-        </div>
-        <div class="sec-note">%LOCALAPPDATA%\Programs\KonturGX</div>
-      </div>
-
-      <div class="install-grid">
-        <div class="install-steps">
-          <div class="step-row">
-            <div class="step-idx">01</div>
-            <div>
-              <div class="step-title">Запустите kontur-gx-setup-1.0.2.exe</div>
-              <div class="step-desc">Установщик распакует браузер в папку текущего пользователя, создаст ярлыки в «Пуске» и на Рабочем столе без запроса UAC.</div>
-            </div>
-          </div>
-          <div class="step-row">
-            <div class="step-idx">02</div>
-            <div>
-              <div class="step-title">Подтвердите запуск в Windows SmartScreen</div>
-              <div class="step-desc">Для новой независимой сборки без платного EV-сертификата нажмите <strong>«Подробнее»</strong> и затем <strong>«Выполнить в любом случае»</strong>.</div>
-            </div>
-          </div>
-          <div class="step-row">
-            <div class="step-idx">03</div>
-            <div>
-              <div class="step-title">Перенесите данные за 10 секунд</div>
-              <div class="step-desc">В мастере первого запуска импортируйте закладки, историю и пароли из Chrome, Яндекс Браузера, Edge, Opera или Brave.</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="install-sys">
-          <div>
-            <div class="sec-kicker" style="margin-bottom:14px;">SYSTEM CHECK // REQUIREMENTS</div>
-            <div class="sys-table">
-              <div class="sys-row"><span>ОС</span><span>Windows 10 / 11 (x64)</span></div>
-              <div class="sys-row"><span>Рантайм</span><span>Microsoft WebView2 (встроен)</span></div>
-              <div class="sys-row"><span>Профиль</span><span>Локально в ./data/ (SQLite)</span></div>
-              <div class="sys-row"><span>Обновления</span><span>latest.json (ручная проверка)</span></div>
-            </div>
-          </div>
-
-          <div>
-            <div class="sec-kicker" style="margin-bottom:8px;">ПРОВЕРКА ХЭША В КОНСОЛИ</div>
-            <div class="cmd-box">
-              <code id="certutil-cmd">certutil -hashfile kontur-gx-setup-1.0.2.exe SHA256</code>
-              <button class="copy-btn" id="copy-cmd-btn" type="button">Копировать</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    <div>КОНТУР GX v1.0.2 · WINDOWS 10/11 X64 · FREEWARE · SOURCE-AVAILABLE</div>
-    <div class="footer-links">
-      <a href="https://github.com/n8gpt74-alt/Kontur" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://github.com/n8gpt74-alt/Kontur/releases" target="_blank" rel="noopener">Релизы</a>
-      <a href="./CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG</a>
-      <a href="./SECURITY.md" target="_blank" rel="noopener">SECURITY</a>
-      <a href="https://github.com/n8gpt74-alt/Kontur/issues/new/choose" target="_blank" rel="noopener">Issues</a>
-      <a href="./latest.json">latest.json</a>
+<!-- Установка, требования и горячие клавиши -->
+<section class="details" id="details" aria-labelledby="t-details">
+  <div class="wrap">
+    <div class="details-head">
+      <p class="kicker">Установка и проверка</p>
+      <h2 id="t-details">Три шага — и периметр закрыт</h2>
+      <p class="lead">Установщик не требует прав администратора. Если Windows покажет предупреждение SmartScreen — это ожидаемо для сборки без платного EV-сертификата подписи кода.</p>
     </div>
-  </footer>
 
-  <script>
-    (function () {
-      var SPECS = {
-        shield: {
-          tag: 'ФИЛЬТРАЦИЯ ТРАФИКА',
-          title: 'Локальный прокси-щит, анти-SSRF и защита от IDN-фишинга',
-          desc: 'Встроенный HTTP/HTTPS-прокси отсекает рекламные и трекинговые домены до загрузки страницы, блокирует SSRF-обращения в локальную сеть и перехватывает поддельные Punycode-домены.',
-          metrics: [
-            ['HTTP/HTTPS', 'Локальный фильтр'],
-            ['IDN / SSRF', 'Защита доменов'],
-            ['Force Dark', 'По каждому сайту']
-          ],
-          module: 'MOD // SECURITY.RS + PROXY.RS',
-          list: [
-            'Косметическое скрытие рекламных блоков и журнал заблокированных запросов',
-            'Автоматический апгрейд HTTP → HTTPS и проверка сертификатов Минцифры',
-            'Стрим-режим: мгновенная маскировка личных данных и адресной строки'
-          ],
-          hintLbl: 'Быстрое действие',
-          hintVal: 'Иконка Щита в омнибоксе'
-        },
-        vault: {
-          tag: 'ЛОКАЛЬНЫЙ КРИПТОСЕЙФ',
-          title: 'Argon2id + XChaCha20-Poly1305, 2FA-токены TOTP и .vault бэкапы',
-          desc: 'Пароли и ключи 2FA шифруются на вашем диске одним мастер-паролем. Бэкап и перенос сейфа выполняются атомарно с проверкой SHA-256.',
-          metrics: [
-            ['Argon2id', 'Вывод ключа'],
-            ['XChaCha20', 'Шифрование записи'],
-            ['TOTP 2FA', 'Коды в реальном времени']
-          ],
-          module: 'MOD // VAULT_STORAGE.RS',
-          list: [
-            'Генератор стойких паролей и автоблокировка сейфа по таймеру неактивности',
-            'Быстрое автозаполнение логина и пароля на активной вкладке',
-            'Экспорт и безопасный импорт зашифрованного .vault с резервной копией'
-          ],
-          hintLbl: 'Горячая клавиша',
-          hintVal: 'Ctrl+Shift+L — автозаполнение'
-        },
-        weather: {
-          tag: 'AURORA WEATHER // KONTUR://WEATHER',
-          title: 'Погода по реальной геолокации в интерфейсе Liquid Glass',
-          desc: 'Встроенная страница погоды автоматически определяет ваш город по IP или GPS, строит 6-дневную температурную кривую и позволяет искать любые города мира.',
-          metrics: [
-            ['Open-Meteo', 'Живой прогноз 6 дн.'],
-            ['IP + GPS', 'Авто-геолокация'],
-            ['Liquid Glass', 'Адаптивный UI']
-          ],
-          module: 'MOD // WEATHER.RS + WEATHER.HTML',
-          list: [
-            'Кнопка в левой боковой панели с индикатором активного окна погоды',
-            'Динамическая перерисовка SVG-волны под реальные температуры недели',
-            'Быстрое переключение и закрепление городов на правой стеклянной панели'
-          ],
-          hintLbl: 'Внутренний адрес',
-          hintVal: 'kontur://weather'
-        },
-        panels: {
-          tag: 'РАБОЧЕЕ ПРОСТРАНСТВО',
-          title: 'Мобильные веб-панели Рунета, Split View и живые 60fps-обои',
-          desc: 'Telegram, MAX, ВК, Яндекс Музыка, Кинопоиск, DeepSeek AI, Qwen AI, Алиса AI и Госуслуги открываются сбоку поверх текущей вкладки, а новая вкладка поддерживает свои .mp4-обои.',
-          metrics: [
-            ['420 / 560px', 'Ширина панели'],
-            ['50 / 50', 'Split View вкладок'],
-            ['60 fps', 'Живые видео-сцены']
-          ],
-          module: 'MOD // THEMES.RS + UI.HTML',
-          list: [
-            'Контрастная боковая панель с тремя независимыми рабочими пространствами',
-            'Умное кадрирование фонов (Авто / На весь экран / Кинотеатр) и зум 1.0x–2.2x',
-            'Командная палитра Ctrl+K, режим чтения и картинка-в-картинке (PiP)'
-          ],
-          hintLbl: 'Палитра команд',
-          hintVal: 'Ctrl+K'
-        },
-        import: {
-          tag: 'МИГРАЦИЯ И РАСШИРЕНИЯ',
-          title: 'Переезд в 1 клик и поддержка расширений Chromium',
-          desc: 'Импортируйте закладки, историю и CSV-пароли из Chrome, Яндекс, Edge, Opera и Brave. Устанавливайте расширения из Chrome Web Store, Edge Add-ons или .crx/.zip.',
-          metrics: [
-            ['6 браузеров', 'Авто-импорт'],
-            ['CRX2 / CRX3', 'Локальные пакеты'],
-            ['UserScripts', 'Встроенные скрипты']
-          ],
-          module: 'MOD // EXTENSIONS.RS + PROFILE_IO.RS',
-          list: [
-            'Распаковка расширений без облачных прослоек и доступ к popup прямо из бара',
-            'Экспорт и восстановление всего профиля браузера в файл .gxprofile.json',
-            'Умный омнибокс с поиском Google по умолчанию, бэнгами !y, !g, !wb, !oz и исправлением раскладки'
-          ],
-          hintLbl: 'Омнибокс',
-          hintVal: 'Ctrl+L · !y / !g / !wb / !oz'
-        }
-      };
+    <div class="details-grid">
+      <ol class="steps">
+        <li>
+          <span class="step-n">01</span>
+          <div>
+            <b>Скачайте и запустите установщик</b>
+            <p><strong>kontur-gx-setup-1.0.2.exe</strong> (17,9 МБ) ставится в <code>%LOCALAPPDATA%\Programs\KonturGX</code> и создаёт ярлыки в меню «Пуск» и на рабочем столе. Права администратора и UAC не нужны. Портативная сборка <strong>kontur-gx-portable.zip</strong> (14,1 МБ) — просто распакуйте.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-n">02</span>
+          <div>
+            <b>Пройдите SmartScreen</b>
+            <p>Если появится окно <strong>«Система Windows защитила ваш компьютер»</strong>, нажмите <strong>«Подробнее»</strong>, затем <strong>«Выполнить в любом случае»</strong>. Сборка распространяется без платного EV-сертификата подписи кода.</p>
+          </div>
+        </li>
+        <li>
+          <span class="step-n">03</span>
+          <div>
+            <b>Сверьте SHA-256</b>
+            <p>Выполните команду из блока справа и сравните хэш с контрольной суммой выше или файлом <strong>SHA256SUMS.txt</strong> из релиза. Обновления проверяются по <strong>latest.json</strong> с подписью Ed25519 и запускаются только по вашей команде.</p>
+          </div>
+        </li>
+      </ol>
 
-      var tabs = document.querySelectorAll('.spec-tab');
-      var panel = document.getElementById('spec-panel');
+      <div class="details-side">
+        <div class="panel">
+          <h3 class="panel-title">Требования</h3>
+          <div class="sys-table">
+            <div class="sys-row"><span>Система</span><b>Windows 10/11 x64</b></div>
+            <div class="sys-row"><span>Движок</span><b>Rust + WebView2 (встроен в систему)</b></div>
+            <div class="sys-row"><span>Профиль</span><b>локально, SQLite в ./data/</b></div>
+            <div class="sys-row"><span>Обновления</span><b>вручную, через latest.json</b></div>
+            <div class="sys-row"><span>Цена</span><b>бесплатно · source-available</b></div>
+          </div>
+        </div>
+        <div class="panel">
+          <h3 class="panel-title">Проверка хэша в консоли</h3>
+          <div class="cmd-box">
+            <code id="certutil-cmd">certutil -hashfile kontur-gx-setup-1.0.2.exe SHA256</code>
+            <button class="copy-btn" type="button" data-copy="certutil-cmd" data-label="Копировать">Копировать</button>
+          </div>
+          <p class="panel-note" style="margin-top:10px;margin-bottom:0;">В PowerShell то же самое: <code>Get-FileHash .\kontur-gx-setup-1.0.2.exe -Algorithm SHA256</code></p>
+        </div>
+        <div class="panel">
+          <h3 class="panel-title">Исходники и обратная связь</h3>
+          <p class="panel-note">Код открыт для проверки и аудита: <strong>#![forbid(unsafe_code)]</strong>, без телеметрии, обфускации и скрытых загрузчиков.</p>
+          <div class="panel-links">
+            <a href="https://github.com/n8gpt74-alt/Kontur" target="_blank" rel="noopener">GitHub</a>
+            <a href="https://github.com/n8gpt74-alt/Kontur/issues/new/choose" target="_blank" rel="noopener">Сообщить о проблеме</a>
+            <a href="./SECURITY.md" target="_blank" rel="noopener">SECURITY.md</a>
+            <a href="./CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG.md</a>
+          </div>
+        </div>
+      </div>
+    </div>
 
-      function renderSpec(key) {
-        var data = SPECS[key];
-        if (!data) return;
-        document.getElementById('spec-tag').textContent = data.tag;
-        document.getElementById('spec-title').textContent = data.title;
-        document.getElementById('spec-desc').textContent = data.desc;
-        document.getElementById('spec-module').textContent = data.module;
-        document.getElementById('spec-hint-label').textContent = data.hintLbl;
-        document.getElementById('spec-hint-val').textContent = data.hintVal;
+    <div class="hotkeys">
+      <h3 class="panel-title">Горячие клавиши</h3>
+      <ul class="hotkey-list">
+        <li><span><kbd>Ctrl</kbd>+<kbd>T</kbd> / <kbd>Ctrl</kbd>+<kbd>W</kbd></span><span>новая / закрыть вкладку</span></li>
+        <li><span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd></span><span>восстановить закрытую вкладку</span></li>
+        <li><span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd></span><span>вкладка Инкогнито</span></li>
+        <li><span><kbd>Ctrl</kbd>+<kbd>L</kbd> / <kbd>Ctrl</kbd>+<kbd>K</kbd></span><span>адресная строка / палитра команд</span></li>
+        <li><span><kbd>Ctrl</kbd>+<kbd>D</kbd> / <kbd>Ctrl</kbd>+<kbd>H</kbd> / <kbd>Ctrl</kbd>+<kbd>J</kbd></span><span>закладка / история / загрузки</span></li>
+        <li><span><kbd>Ctrl</kbd>+<kbd>R</kbd> / <kbd>F5</kbd></span><span>обновить активную вкладку</span></li>
+        <li><span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></span><span>автозаполнение из Криптосейфа</span></li>
+        <li><span><kbd>Ctrl</kbd>+<kbd>F</kbd> / <kbd>F3</kbd></span><span>поиск на странице</span></li>
+        <li><span><kbd>H</kbd></span><span>«Чистый кадр» на новой вкладке</span></li>
+      </ul>
+    </div>
+  </div>
+</section>
 
-        var mBox = document.getElementById('spec-metrics');
-        mBox.innerHTML = '';
-        data.metrics.forEach(function (m) {
-          var wrap = document.createElement('div');
-          var v = document.createElement('div'); v.className = 'spec-metric-val'; v.textContent = m[0];
-          var l = document.createElement('div'); l.className = 'spec-metric-lbl'; l.textContent = m[1];
-          wrap.appendChild(v); wrap.appendChild(l);
-          mBox.appendChild(wrap);
-        });
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <span class="brand-mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3l7.5 4.2v5.6c0 4.4-3 7.7-7.5 9.5-4.5-1.8-7.5-5.1-7.5-9.5V7.2z"/><path d="M8.8 12.2l2.2 2.2 4.2-4.4"/></svg></span>
+        Контур GX <small>v1.0.2 · Windows 10/11 x64</small>
+      </div>
+      <nav class="footer-links" aria-label="Ссылки проекта">
+        <a href="https://github.com/n8gpt74-alt/Kontur" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/n8gpt74-alt/Kontur/releases" target="_blank" rel="noopener">Релизы</a>
+        <a href="./CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG</a>
+        <a href="./SECURITY.md" target="_blank" rel="noopener">SECURITY</a>
+        <a href="https://github.com/n8gpt74-alt/Kontur/issues/new/choose" target="_blank" rel="noopener">Issues</a>
+        <a href="./latest.json">latest.json</a>
+        <a href="https://github.com/n8gpt74-alt/Kontur/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener">SHA256SUMS</a>
+      </nav>
+    </div>
+    <p class="footer-note">КОНТУР GX v1.0.2 · WINDOWS 10/11 X64 · FREEWARE · SOURCE-AVAILABLE<br />Локальное хранение без телеметрии. Криптосейф использует Argon2id + XChaCha20-Poly1305. Исходный код открыт на GitHub для проверки и аудита.</p>
+    <div id="copy-status" class="visually-hidden" role="status" aria-live="polite"></div>
+  </div>
+</footer>
 
-        var listBox = document.getElementById('spec-list');
-        listBox.innerHTML = '';
-        data.list.forEach(function (line) {
-          var li = document.createElement('li');
-          li.textContent = line;
-          listBox.appendChild(li);
-        });
-
-        panel.style.animation = 'none';
-        void panel.offsetWidth;
-        panel.style.animation = '';
-      }
-
-      tabs.forEach(function (tab) {
-        tab.addEventListener('click', function () {
-          tabs.forEach(function (t) {
-            t.classList.remove('active');
-            t.setAttribute('aria-selected', 'false');
-          });
-          tab.classList.add('active');
-          tab.setAttribute('aria-selected', 'true');
-          renderSpec(tab.getAttribute('data-spec'));
-        });
-      });
-
-      function bindCopy(btnId, textId) {
-        var btn = document.getElementById(btnId);
-        var src = document.getElementById(textId);
-        if (!btn || !src) return;
-        btn.addEventListener('click', function () {
-          var val = src.textContent || '';
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(val).catch(function () {});
-          }
-          var orig = btn.textContent;
-          btn.textContent = 'Скопировано';
-          setTimeout(function () { btn.textContent = orig; }, 1400);
-        });
-      }
-      bindCopy('copy-sha-btn', 'exe-sha');
-      bindCopy('copy-cmd-btn', 'certutil-cmd');
-
-      // Subtle drifting RGB pixel shards on the right side (disabled when prefers-reduced-motion)
-      var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      var canvas = document.getElementById('glitch-canvas');
-      if (canvas && !reduced) {
-        var ctx = canvas.getContext('2d');
-        var shards = [];
-        var cw = 0, ch = 0;
-
-        function resize() {
-          var rect = canvas.parentElement.getBoundingClientRect();
-          cw = Math.max(320, Math.floor(rect.width));
-          ch = Math.max(320, Math.floor(rect.height));
-          canvas.width = cw;
-          canvas.height = ch;
-        }
-
-        function spawnShard() {
-          var colors = ['rgba(255,255,255,', 'rgba(78,230,255,', 'rgba(255,51,75,'];
-          return {
-            x: cw * (0.48 + Math.random() * 0.42),
-            y: ch * (0.10 + Math.random() * 0.80),
-            w: 6 + Math.random() * 44,
-            h: 1 + Math.random() * 2.4,
-            vx: 0.45 + Math.random() * 1.4,
-            a: 0.14 + Math.random() * 0.42,
-            c: colors[Math.floor(Math.random() * colors.length)]
-          };
-        }
-
-        resize();
-        for (var i = 0; i < 34; i++) shards.push(spawnShard());
-        window.addEventListener('resize', resize);
-
-        function tick() {
-          ctx.clearRect(0, 0, cw, ch);
-          for (var i = 0; i < shards.length; i++) {
-            var s = shards[i];
-            s.x += s.vx;
-            if (s.x > cw + 30) {
-              shards[i] = spawnShard();
-              shards[i].x = cw * (0.46 + Math.random() * 0.12);
-              continue;
-            }
-            ctx.fillStyle = s.c + s.a.toFixed(2) + ')';
-            ctx.fillRect(s.x, s.y, s.w, s.h);
-          }
-          requestAnimationFrame(tick);
-        }
-        requestAnimationFrame(tick);
-      }
-    })();
-  </script>
+<script src="./stage.js"></script>
+<script src="./landing.js"></script>
 </body>
 </html>

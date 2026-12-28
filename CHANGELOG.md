@@ -11,7 +11,7 @@
 - **DuckDuckGo:** добавлен поисковик DuckDuckGo (`https://duckduckgo.com/?q=…`) и быстрая команда `!d` в адресной строке и на новой вкладке.
 - **Подпись кода и релизный скрипт:** `scripts/build-release.ps1` читает версию из `Cargo.toml`, поддерживает опциональную подпись `signtool` (PFX или отпечаток сертификата в хранилище) и генерацию `latest.json` флагом `-UpdateManifest`.
 - **CI и зависимости:** GitHub Actions запускает `cargo clippy` и `cargo test` на `windows-latest`; добавлен `.github/dependabot.yml` для еженедельных обновлений Cargo-зависимостей и GitHub Actions.
-- **Документация:** обновлены `README.md`, `SECURITY.md` и `docs/RELEASING.md` (подпись манифеста, ключи, порядок релиза).
+- **Документация:** обновлены `README.md`, `SECURITY.md` и `docs/RELEASING.md` (подпись манифеста, ключи, порядок релиза).\n- **Лендинг:** обложка и разделы переоформлены под новый parallax-сценарий (`index.html`, `site.css`, `stage.css`, `stage.js`, `landing.js`, `assets/`); контрольные суммы и ссылки ведут на релиз v1.0.2, страница публикуется из корня репозитория вместе с исходниками.
 
 ## [1.0.2] — Поиск Google по умолчанию, MAX, DeepSeek и Qwen (Windows 10/11 x64)
 

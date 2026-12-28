@@ -9,6 +9,7 @@
 /assets/
 
 # Signing material and secrets — never commit
+/latest.json.tmp
 *.pfx
 *.p12
 *.pvk

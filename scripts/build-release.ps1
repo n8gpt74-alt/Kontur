@@ -6,6 +6,7 @@
     [string]$Thumbprint = $env:KONTUR_SIGN_THUMBPRINT,
     [string]$TimestampUrl = "http://timestamp.digicert.com",
     [switch]$UpdateManifest,
+    [string]$UpdateKeyFile = $env:KONTUR_UPDATE_SIGN_KEY,
     [string]$Notes
 )
 
@@ -158,6 +159,8 @@ $ReadmeText = @"
   Ctrl+Shift+N              Вкладка Инкогнито
   Ctrl+1..9 / Ctrl+Tab      Переключение вкладок
   Ctrl+L / Ctrl+K           Адресная строка / Command Palette
+  Ctrl+D / Ctrl+H / Ctrl+J  Закладка / история / загрузки
+  Ctrl+R / F5               Обновить вкладку
   Ctrl+F / F3               Поиск на странице
   Ctrl+Shift+L              Быстрое автозаполнение из Криптосейфа
 "@
@@ -209,6 +212,13 @@ Set-Content -Path $SumsPath -Value $Lines -Encoding ASCII
 
 if ($UpdateManifest) {
     $ManifestPath = Join-Path $RootDir "latest.json"
+    $UpdateKeyFile = if ($UpdateKeyFile) { $UpdateKeyFile.Trim() } else { "" }
+    if (-not $UpdateKeyFile) {
+        throw "Update manifest signing key is required. Pass -UpdateKeyFile <path> or set KONTUR_UPDATE_SIGN_KEY. See docs/RELEASING.md."
+    }
+    if (-not (Test-Path -LiteralPath $UpdateKeyFile)) {
+        throw "Update manifest signing key not found: $UpdateKeyFile"
+    }
     $PrevNotes = ""
     $PrevVersion = ""
     if (Test-Path -LiteralPath $ManifestPath) {
@@ -237,8 +247,24 @@ if ($UpdateManifest) {
         notes = $FinalNotes
     }
     $json = $manifest | ConvertTo-Json -Depth 4
-    [System.IO.File]::WriteAllText($ManifestPath, $json + "`n", (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host "Manifest updated: $ManifestPath"
+    $TmpManifest = Join-Path $RootDir "latest.json.tmp"
+    [System.IO.File]::WriteAllText($TmpManifest, $json + "`n", (New-Object System.Text.UTF8Encoding($false)))
+    try {
+        $SignProc = Start-Process -FilePath $ExePath -ArgumentList @("--sign-update-manifest", "`"$TmpManifest`"", "--key-file", "`"$UpdateKeyFile`"") -Wait -PassThru -WindowStyle Hidden
+        if ($SignProc.ExitCode -ne 0) {
+            throw "Update manifest signing failed (exit code $($SignProc.ExitCode)). Check that the signing key is a valid 64-hex Ed25519 seed."
+        }
+        $signed = [System.IO.File]::ReadAllText($TmpManifest, [System.Text.Encoding]::UTF8) | ConvertFrom-Json
+        if (-not $signed.signature -or ([string]$signed.signature).Length -ne 128) {
+            throw "Signed latest.json has no valid Ed25519 signature field."
+        }
+        [System.IO.File]::Copy($TmpManifest, $ManifestPath, $true)
+    } finally {
+        if (Test-Path -LiteralPath $TmpManifest) {
+            Remove-Item -Force -LiteralPath $TmpManifest
+        }
+    }
+    Write-Host "Manifest updated and signed: $ManifestPath"
 }
 
 Write-Host "Release v$Version packages created:"

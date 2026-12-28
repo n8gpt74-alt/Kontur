@@ -19,6 +19,8 @@ const SALT_LEN: usize = 16;
 const NONCE_LEN: usize = 24;
 const KEY_LEN: usize = 32;
 const AUTO_LOCK_SECS: u64 = 300; // 5 минут
+const AUTO_LOCK_MIN_SECS: u64 = 60;
+const AUTO_LOCK_MAX_SECS: u64 = 86_400;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HistoryEntry {
@@ -1191,6 +1193,15 @@ pub struct CryptoVault {
     salt: [u8; SALT_LEN],
     entries: Vec<VaultEntry>,
     last_activity: Instant,
+    auto_lock_secs: u64,
+}
+
+fn normalize_auto_lock_secs(secs: u64) -> u64 {
+    if secs == 0 || (AUTO_LOCK_MIN_SECS..=AUTO_LOCK_MAX_SECS).contains(&secs) {
+        secs
+    } else {
+        AUTO_LOCK_SECS
+    }
 }
 
 impl CryptoVault {
@@ -1201,7 +1212,17 @@ impl CryptoVault {
             salt: [0u8; SALT_LEN],
             entries: Vec::new(),
             last_activity: Instant::now(),
+            auto_lock_secs: AUTO_LOCK_SECS,
         }
+    }
+
+    pub fn set_auto_lock_secs(&mut self, secs: u64) -> u64 {
+        self.auto_lock_secs = normalize_auto_lock_secs(secs);
+        self.auto_lock_secs
+    }
+
+    pub fn auto_lock_secs(&self) -> u64 {
+        self.auto_lock_secs
     }
 
     pub fn exists(&self) -> bool {
@@ -1224,7 +1245,11 @@ impl CryptoVault {
     }
 
     pub fn check_auto_lock(&mut self) -> bool {
-        if self.is_unlocked() && self.last_activity.elapsed() >= Duration::from_secs(AUTO_LOCK_SECS)
+        if self.auto_lock_secs == 0 {
+            return false;
+        }
+        if self.is_unlocked()
+            && self.last_activity.elapsed() >= Duration::from_secs(self.auto_lock_secs)
         {
             self.lock();
             return true;
@@ -1237,10 +1262,11 @@ impl CryptoVault {
     }
 
     pub fn remaining_lock_secs(&self) -> u64 {
-        if !self.is_unlocked() {
+        if !self.is_unlocked() || self.auto_lock_secs == 0 {
             return 0;
         }
-        AUTO_LOCK_SECS.saturating_sub(self.last_activity.elapsed().as_secs())
+        self.auto_lock_secs
+            .saturating_sub(self.last_activity.elapsed().as_secs())
     }
 
     pub fn create_or_unlock(&mut self, master_password: &str) -> Result<()> {
@@ -2294,6 +2320,34 @@ mod tests {
             assert!(v2.list_public_entries()?.is_empty());
         }
 
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+        Ok(())
+    }
+
+    #[test]
+    fn test_vault_auto_lock_setting() -> Result<()> {
+        let tmp_dir = std::env::temp_dir().join(format!("kontur_gx_vault_lock_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+        std::fs::create_dir_all(&tmp_dir)?;
+        let mut v = CryptoVault::new(tmp_dir.join("auto.vault"));
+        assert_eq!(v.auto_lock_secs(), 300);
+        assert_eq!(v.set_auto_lock_secs(0), 0);
+        assert_eq!(v.set_auto_lock_secs(59), 300);
+        assert_eq!(v.set_auto_lock_secs(60), 60);
+        assert_eq!(v.set_auto_lock_secs(86_400), 86_400);
+        assert_eq!(v.set_auto_lock_secs(86_401), 300);
+
+        v.create_or_unlock("strong-master-pass")?;
+        v.set_auto_lock_secs(0);
+        v.last_activity = Instant::now() - Duration::from_secs(10_000);
+        assert_eq!(v.remaining_lock_secs(), 0);
+        assert!(!v.check_auto_lock());
+        assert!(v.is_unlocked());
+
+        v.set_auto_lock_secs(60);
+        assert_eq!(v.remaining_lock_secs(), 0);
+        assert!(v.check_auto_lock());
+        assert!(!v.is_unlocked());
         let _ = std::fs::remove_dir_all(&tmp_dir);
         Ok(())
     }

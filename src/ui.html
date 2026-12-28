@@ -1648,6 +1648,7 @@
         <div class="list-item clickable" data-set-engine="yandex"><span>Яндекс (!y)</span><span style="color:var(--gx-accent);font-weight:700;">Я</span></div>
         <div class="list-item clickable" data-set-engine="wildberries"><span>Wildberries (!wb)</span><span style="color:var(--gx-accent);font-weight:700;">WB</span></div>
         <div class="list-item clickable" data-set-engine="ozon"><span>Ozon (!oz)</span><span style="color:var(--gx-accent);font-weight:700;">OZ</span></div>
+        <div class="list-item clickable" data-set-engine="duckduckgo"><span>DuckDuckGo (!d)</span><span style="color:var(--gx-accent);font-weight:700;">D</span></div>
       </div>
     </div>
   </div>
@@ -1694,6 +1695,25 @@
         <button class="secondary-btn" data-close-overlay>Закрыть</button>
       </div>
       <div class="list-box" id="downloads-list"></div>
+    </div>
+  </div>
+
+  <!-- ПОДТВЕРЖДЕНИЕ ЗАПУСКА ОПАСНОГО ФАЙЛА -->
+  <div class="overlay-backdrop" id="overlay-open-risky">
+    <div class="modal-card" style="max-width:480px;">
+      <div class="modal-header">
+        <span class="modal-title">Подтвердите запуск файла</span>
+        <button class="secondary-btn" data-close-overlay type="button">Отмена</button>
+      </div>
+      <div class="status-banner" style="border-color:var(--gx-danger);color:var(--gx-danger);">
+        Исполняемый файл или скрипт может запустить код на вашем компьютере. Открывайте только если доверяете источнику.
+      </div>
+      <div style="font-weight:600;word-break:break-all;" id="risky-open-name"></div>
+      <div style="font-size:11px;color:var(--gx-muted);font-family:var(--gx-mono);word-break:break-all;" id="risky-open-path"></div>
+      <div class="field-row" style="justify-content:flex-end;">
+        <button class="secondary-btn" data-close-overlay type="button">Отмена</button>
+        <button class="primary-btn" id="risky-open-confirm-btn" type="button" style="background:var(--gx-danger);border-color:var(--gx-danger);">Открыть всё равно</button>
+      </div>
     </div>
   </div>
 
@@ -1775,8 +1795,15 @@
       <div id="vault-unlocked-view" style="display:none;flex-direction:column;gap:12px;text-align:left;">
         <div class="modal-header">
           <span class="modal-title">Криптосейф (Открыт)</span>
-          <div style="display:flex;gap:8px;align-items:center;">
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
             <span id="vault-timer-pill" style="font-family:var(--gx-mono);font-variant-numeric:tabular-nums;font-size:12px;font-weight:600;color:var(--gx-ok);">5:00</span>
+            <select class="gx-select" id="vault-autolock-select" title="Автоблокировка сейфа при бездействии" style="width:auto;height:28px;padding:0 8px;font-size:12px;">
+              <option value="300">Автоблокировка: 5 мин</option>
+              <option value="900">Автоблокировка: 15 мин</option>
+              <option value="1800">Автоблокировка: 30 мин</option>
+              <option value="3600">Автоблокировка: 60 мин</option>
+              <option value="0">Автоблокировка: никогда (∞)</option>
+            </select>
             <button class="secondary-btn" id="vault-open-import-btn" type="button" title="Перенести пароли из Chrome/Яндекс/Edge/Firefox CSV">Импорт CSV</button>
             <button class="secondary-btn" id="vault-export-btn" title="Сохранить зашифрованный .vault в Загрузки">Бэкап .vault</button>
             <button class="secondary-btn" id="vault-lock-btn">Заблокировать</button>
@@ -2701,7 +2728,12 @@
       document.getElementById('menu-screenshot').addEventListener('click', function () { closeAllOverlays(); send('capture_screenshot'); });
       document.getElementById('menu-palette').addEventListener('click', function () { openPalette(); });
       document.getElementById('menu-notes').addEventListener('click', function () { openOverlay('overlay-notes'); send('get_domain_note'); });
-      document.getElementById('menu-history').addEventListener('click', function () { openOverlay('overlay-history'); send('search_history', { query: '' }); });
+      function openHistoryOverlay() {
+        openOverlay('overlay-history');
+        send('search_history', { query: '' });
+      }
+      window.__gxOpenHistory = openHistoryOverlay;
+      document.getElementById('menu-history').addEventListener('click', openHistoryOverlay);
       document.getElementById('menu-theme').addEventListener('click', openThemeStudio);
       document.getElementById('menu-workspaces').addEventListener('click', openWorkspacesManager);
       document.getElementById('menu-collections').addEventListener('click', function () {
@@ -2746,7 +2778,7 @@
         { label: 'Криптосейф', action: function () { openOverlay('overlay-vault'); send('vault_status'); } },
         { label: 'Быстрое автозаполнение пароля (Ctrl+Shift+L)', action: function () { send('vault_quick_autofill'); } },
         { label: 'Закладки', action: function () { openOverlay('overlay-bookmarks'); send('bookmarks_list'); } },
-        { label: 'Загрузки', action: function () { openOverlay('overlay-downloads'); send('downloads_list'); } },
+        { label: 'Загрузки', action: function () { openDownloadsOverlay(); } },
         { label: 'Заметки к домену', action: function () { openOverlay('overlay-notes'); send('get_domain_note'); } },
         { label: 'Рабочие пространства', action: openWorkspacesManager },
         { label: 'Коллекции вкладок', action: function () { openOverlay('overlay-collections'); send('collections_list'); } },
@@ -2827,19 +2859,48 @@
         renderBookmarks();
       };
 
-      document.getElementById('btn-downloads').addEventListener('click', function () { openOverlay('overlay-downloads'); send('downloads_list'); });
+      function openDownloadsOverlay() {
+        openOverlay('overlay-downloads');
+        send('downloads_list');
+      }
+      window.__gxOpenDownloads = openDownloadsOverlay;
+      document.getElementById('btn-downloads').addEventListener('click', openDownloadsOverlay);
+
+      var RISKY_DOWNLOAD_RE = /\.(exe|msi|msp|scr|com|pif|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|reg|cpl|jar|gadget|msc)$/i;
+      var riskyDownloadPath = null;
+      function isRiskyDownloadPath(p) {
+        var trimmed = String(p || '').replace(/[. ]+$/, '');
+        var base = trimmed.split(/[\\/]/).pop() || '';
+        return RISKY_DOWNLOAD_RE.test(base.replace(/[. ]+$/, ''));
+      }
+      document.getElementById('risky-open-confirm-btn').addEventListener('click', function () {
+        if (!riskyDownloadPath) return;
+        var target = riskyDownloadPath;
+        riskyDownloadPath = null;
+        send('open_download_file', { path: target, confirmed: true });
+        closeAllOverlays();
+      });
+
       window.__gxSetDownloads = function (items) {
         var box = document.getElementById('downloads-list');
         box.innerHTML = '';
         if (!items || !items.length) { box.innerHTML = '<div class="status-banner">Загрузок пока нет</div>'; return; }
         items.forEach(function (d) {
+          var risky = Boolean(d.path && isRiskyDownloadPath(d.path));
           var row = document.createElement('div');
           row.className = 'list-item';
           var info = document.createElement('div'); info.style.overflow = 'hidden';
           var t = document.createElement('div'); t.style.fontWeight = '600'; t.textContent = d.filename + ' — ' + d.status;
           var h = document.createElement('div'); h.style.fontSize = '11px'; h.style.color = 'var(--gx-muted)'; h.style.fontFamily = 'var(--gx-mono)';
           h.textContent = d.sha256 ? ('SHA-256: ' + d.sha256) : d.url;
-          info.appendChild(t); info.appendChild(h);
+          info.appendChild(t);
+          if (risky) {
+            var warn = document.createElement('div');
+            warn.style.cssText = 'font-size:11px;font-weight:600;color:var(--gx-danger);';
+            warn.textContent = '⚠ Исполняемый файл или скрипт — запуск только после подтверждения';
+            info.appendChild(warn);
+          }
+          info.appendChild(h);
           var actions = document.createElement('div');
           actions.style.display = 'flex';
           actions.style.gap = '6px';
@@ -2855,7 +2916,16 @@
               actions.appendChild(liveBtn);
             }
             var openBtn = document.createElement('button'); openBtn.className = 'secondary-btn'; openBtn.textContent = 'Открыть';
-            openBtn.addEventListener('click', function () { send('open_download_file', { path: d.path }); });
+            openBtn.addEventListener('click', function () {
+              if (risky) {
+                riskyDownloadPath = d.path;
+                document.getElementById('risky-open-name').textContent = d.filename || String(d.path).split(/[\\/]/).pop() || '';
+                document.getElementById('risky-open-path').textContent = d.path;
+                openOverlay('overlay-open-risky');
+              } else {
+                send('open_download_file', { path: d.path, confirmed: false });
+              }
+            });
             actions.appendChild(openBtn);
           }
           var btn = document.createElement('button'); btn.className = 'secondary-btn'; btn.textContent = 'Папка';
@@ -2963,6 +3033,26 @@
         resetVaultEditForm();
         send('vault_lock');
       });
+      var vaultAutolockSelect = document.getElementById('vault-autolock-select');
+      function syncVaultAutoLockSelect(secs) {
+        if (!vaultAutolockSelect || typeof secs !== 'number') return;
+        var val = String(secs);
+        var exists = Array.prototype.some.call(vaultAutolockSelect.options, function (o) { return o.value === val; });
+        if (!exists) {
+          var opt = document.createElement('option');
+          opt.value = val;
+          opt.textContent = secs === 0 ? 'Автоблокировка: никогда (∞)' : ('Автоблокировка: ' + (secs % 60 === 0 ? (secs / 60) + ' мин' : secs + ' с'));
+          vaultAutolockSelect.appendChild(opt);
+        }
+        vaultAutolockSelect.value = val;
+      }
+      if (vaultAutolockSelect) {
+        vaultAutolockSelect.addEventListener('change', function () {
+          var secs = parseInt(vaultAutolockSelect.value, 10);
+          if (isNaN(secs) || secs < 0) secs = 300;
+          send('vault_set_auto_lock', { secs: secs });
+        });
+      }
       document.getElementById('vault-export-btn').addEventListener('click', function () {
         send('vault_export_backup');
       });
@@ -3622,7 +3712,7 @@
         document.getElementById('win-controls-nav').style.display = isVert ? 'flex' : 'none';
         document.getElementById('theme-layout').value = state.tabLayout;
 
-        var engLabels = { yandex: 'Q: Я ▾', google: 'Q: G ▾', wildberries: 'Q: WB ▾', ozon: 'Q: OZ ▾' };
+        var engLabels = { yandex: 'Q: Я ▾', google: 'Q: G ▾', wildberries: 'Q: WB ▾', ozon: 'Q: OZ ▾', duckduckgo: 'Q: D ▾' };
         document.getElementById('btn-engine').textContent = engLabels[state.searchEngine] || 'Q: G ▾';
 
         renderWorkspaces();
@@ -3832,8 +3922,15 @@
       window.__gxUpdateVaultTick = function (data) {
         if (!data) return;
         var pill = document.getElementById('vault-timer-pill');
-        if (pill && typeof data.remainingLockSecs === 'number') {
-          pill.textContent = formatLockSecs(data.remainingLockSecs);
+        if (typeof data.autoLockSecs === 'number') {
+          syncVaultAutoLockSelect(data.autoLockSecs);
+        }
+        if (pill) {
+          if (data.autoLockSecs === 0) {
+            pill.textContent = '∞';
+          } else if (typeof data.remainingLockSecs === 'number') {
+            pill.textContent = formatLockSecs(data.remainingLockSecs);
+          }
         }
         if (document.getElementById('overlay-vault').classList.contains('open') && Array.isArray(data.entries)) {
           renderVaultEntries(data.entries);
@@ -3847,6 +3944,9 @@
         var msgBox = document.getElementById('vault-msg');
         if (payload.message) { msgBox.style.display = 'block'; msgBox.textContent = payload.message; }
         else { msgBox.style.display = 'none'; }
+        if (typeof payload.autoLockSecs === 'number') {
+          syncVaultAutoLockSelect(payload.autoLockSecs);
+        }
 
         if (!payload.unlocked) {
           resetVaultEditForm();
@@ -3860,7 +3960,7 @@
         unlocked.style.display = 'flex';
         document.getElementById('vault-master-input').value = '';
         if (typeof payload.remainingLockSecs === 'number') {
-          document.getElementById('vault-timer-pill').textContent = formatLockSecs(payload.remainingLockSecs);
+          document.getElementById('vault-timer-pill').textContent = payload.autoLockSecs === 0 ? '∞' : formatLockSecs(payload.remainingLockSecs);
         }
         renderVaultEntries(payload.entries || []);
       };
@@ -4183,6 +4283,11 @@
         });
       };
 
+      function isBroadHostPermission(p) {
+        var v = String(p || '').trim().toLowerCase();
+        return v === '<all_urls>' || v === '*://*/*' || v === 'http://*/*' || v === 'https://*/*' || v === 'file:///*';
+      }
+
       window.__gxSetChromeExtensions = function (items) {
         cachedChromeExtensions = Array.isArray(items) ? items : [];
         var enabledCount = cachedChromeExtensions.filter(function (e) { return e.enabled; }).length;
@@ -4221,6 +4326,27 @@
           sub.textContent = modeLabel + (ext.description ? (' · ' + ext.description) : '');
           info.appendChild(t);
           info.appendChild(sub);
+          var perms = Array.isArray(ext.permissions) ? ext.permissions : [];
+          var hostPerms = Array.isArray(ext.hostPermissions) ? ext.hostPermissions : [];
+          if (perms.length) {
+            var permLine = document.createElement('div');
+            permLine.style.cssText = 'font-size:11px;color:var(--gx-muted);word-break:break-word;';
+            permLine.textContent = 'Разрешения: ' + perms.join(', ');
+            info.appendChild(permLine);
+          }
+          if (hostPerms.length) {
+            var hostLine = document.createElement('div');
+            hostLine.style.cssText = 'font-size:11px;color:var(--gx-muted);word-break:break-word;';
+            hostLine.textContent = 'Доступ к сайтам: ' + hostPerms.join(', ');
+            info.appendChild(hostLine);
+          }
+          var broadHost = hostPerms.filter(isBroadHostPermission);
+          if (broadHost.length) {
+            var warnHost = document.createElement('div');
+            warnHost.style.cssText = 'font-size:11px;font-weight:600;color:var(--gx-danger);';
+            warnHost.textContent = '⚠ Расширение запрашивает доступ ко всем сайтам (' + broadHost.join(', ') + ')';
+            info.appendChild(warnHost);
+          }
 
           var acts = document.createElement('div');
           acts.style.display = 'flex';

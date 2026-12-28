@@ -940,7 +940,7 @@
       var activeSearchEngine = 'google';
 
       function applySearchEngineUi(engine) {
-        var eng = (engine === 'yandex' || engine === 'wildberries' || engine === 'ozon' || engine === 'google')
+        var eng = (engine === 'yandex' || engine === 'wildberries' || engine === 'ozon' || engine === 'duckduckgo' || engine === 'google')
           ? engine
           : 'google';
         activeSearchEngine = eng;
@@ -963,14 +963,19 @@
             iconEl.textContent = 'OZ';
             iconEl.style.color = '#005BFF';
             iconEl.title = 'Ozon';
+          } else if (eng === 'duckduckgo') {
+            iconEl.textContent = 'D';
+            iconEl.style.color = '#DE5833';
+            iconEl.title = 'DuckDuckGo';
           }
         }
         if (inputEl) {
           var placeholders = {
-            google: 'Поиск в Google или адрес (!y, !wb, !oz)...',
-            yandex: 'Поиск в Яндексе или адрес (!g, !wb, !oz)...',
-            wildberries: 'Поиск на Wildberries или адрес (!g, !y, !oz)...',
-            ozon: 'Поиск на Ozon или адрес (!g, !y, !wb)...'
+            google: 'Поиск в Google или адрес (!y, !wb, !oz, !d)...',
+            yandex: 'Поиск в Яндексе или адрес (!g, !wb, !oz, !d)...',
+            wildberries: 'Поиск на Wildberries или адрес (!g, !y, !oz, !d)...',
+            ozon: 'Поиск на Ozon или адрес (!g, !y, !wb, !d)...',
+            duckduckgo: 'Поиск в DuckDuckGo или адрес (!g, !y, !wb, !oz)...'
           };
           inputEl.placeholder = placeholders[eng] || placeholders.google;
         }
@@ -2396,7 +2401,8 @@
             google: 'https://www.google.com/search?q=',
             yandex: 'https://yandex.ru/search/?text=',
             wildberries: 'https://www.wildberries.ru/catalog/0/search.aspx?search=',
-            ozon: 'https://www.ozon.ru/search/?text='
+            ozon: 'https://www.ozon.ru/search/?text=',
+            duckduckgo: 'https://duckduckgo.com/?q='
           };
           window.location.href = /^https?:\/\//i.test(q) ? q : ((searchBases[activeSearchEngine] || searchBases.google) + enc);
         }

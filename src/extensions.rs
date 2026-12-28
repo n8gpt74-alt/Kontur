@@ -37,6 +37,8 @@ pub struct InstalledExtension {
     pub options_page: Option<String>,
     pub popup_page: Option<String>,
     pub dir_path: String,
+    pub permissions: Vec<String>,
+    pub host_permissions: Vec<String>,
 }
 
 pub fn builtin_store_catalog() -> Vec<CatalogExtension> {
@@ -266,6 +268,21 @@ fn read_manifest_info(dir: &Path, id: &str, enabled: bool) -> Option<InstalledEx
         })
         .map(|s| s.to_string());
 
+    let read_string_list = |key: &str| -> Vec<String> {
+        json.get(key)
+            .and_then(|v| v.as_array())
+            .map(|arr| {
+                arr.iter()
+                    .filter_map(|item| item.as_str())
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    let permissions = read_string_list("permissions");
+    let host_permissions = read_string_list("host_permissions");
+
     Some(InstalledExtension {
         id: id.to_string(),
         name,
@@ -275,6 +292,8 @@ fn read_manifest_info(dir: &Path, id: &str, enabled: bool) -> Option<InstalledEx
         options_page,
         popup_page,
         dir_path: dir.to_string_lossy().to_string(),
+        permissions,
+        host_permissions,
     })
 }
 
@@ -695,6 +714,25 @@ mod tests {
     }
 
     #[test]
+    fn test_manifest_permissions_parsed() -> Result<()> {
+        let tmp = std::env::temp_dir().join(format!("kontur_gx_ext_perm_test_{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp)?;
+        fs::write(
+            tmp.join("manifest.json"),
+            r#"{"manifest_version":3,"name":"Perm Ext","version":"1.0","permissions":["storage","tabs","  "],"host_permissions":["https://example.com/*","<all_urls>"],"optional_permissions":["bookmarks"]}"#,
+        )?;
+        let info = read_manifest_info(&tmp, "perm_ext", true).expect("manifest parsed");
+        assert_eq!(info.permissions, vec!["storage".to_string(), "tabs".to_string()]);
+        assert_eq!(
+            info.host_permissions,
+            vec!["https://example.com/*".to_string(), "<all_urls>".to_string()]
+        );
+        let _ = fs::remove_dir_all(&tmp);
+        Ok(())
+    }
+
+    #[test]
     fn test_resolve_runtime_extension_id() -> Result<()> {
         let tmp = std::env::temp_dir().join(format!("kontur_gx_rt_ext_{}", std::process::id()));
         let _ = fs::remove_dir_all(&tmp);
@@ -710,6 +748,8 @@ mod tests {
             options_page: Some("options.html".to_string()),
             popup_page: Some("popup.html".to_string()),
             dir_path: r"C:\Kontur\data\extensions\unpacked\local_dark".to_string(),
+            permissions: Vec::new(),
+            host_permissions: Vec::new(),
         };
 
         assert_eq!(resolve_runtime_extension_id(&tmp, &ext), None);
@@ -732,6 +772,8 @@ mod tests {
             options_page: None,
             popup_page: Some("popup.html".to_string()),
             dir_path: r"C:\Other\dir".to_string(),
+            permissions: Vec::new(),
+            host_permissions: Vec::new(),
         };
         assert_eq!(
             resolve_runtime_extension_id(&tmp, &store_ext).as_deref(),

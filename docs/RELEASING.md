@@ -13,11 +13,20 @@ cargo clippy --locked --all-targets
 
 ## 2. Сборка релиза
 
+Для обновления `latest.json` нужен ключ подписи манифеста **Ed25519** (seed в hex, 64 символа). Ключ генерируется один раз и хранится **вне репозитория** (например, `%USERPROFILE%\.kontur-signing\update-manifest.key`); рядом создаётся `<путь>.pub` с публичным ключом:
+
 ```powershell
+cargo run --release --bin kontur-gx -- --generate-update-key "$env:USERPROFILE\.kontur-signing\update-manifest.key"
+```
+
+Публичный ключ из `update-manifest.key.pub` встраивается в `UPDATE_MANIFEST_PUBKEY_HEX` в `src/main.rs` и коммитится — это единственная часть ключевой пары, которая попадает в репозиторий. Закрытый ключ не коммитьте и сделайте резервную копию: при его потере уже выпущенные версии не смогут доверять новым манифестам (потребуется встроить новый публичный ключ в новую версию и раздать её вручную). Если ключ или `UPDATE_MANIFEST_PUBKEY_HEX` меняются, пересоберите бинарник.
+
+```powershell
+$env:KONTUR_UPDATE_SIGN_KEY = "$env:USERPROFILE\.kontur-signing\update-manifest.key"
 powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1 -UpdateManifest -Notes "Что нового в vX.Y.Z"
 ```
 
-`-SkipCargoBuild` — не пересобирать release-бинарник, если он уже готов.
+`-SkipCargoBuild` — не пересобирать release-бинарник, если он уже готов. `-UpdateKeyFile <путь>` — то же, что `KONTUR_UPDATE_SIGN_KEY`.
 
 Что делает скрипт:
 
@@ -28,9 +37,15 @@ powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1 -UpdateManife
 - собирает `dist\kontur-gx-setup-<версия>.exe` (SFX: stub + exe + dll + футер `KGXSFX01`);
 - если настроена подпись — подписывает финальный установщик после склейки;
 - пишет `dist\SHA256SUMS.txt`;
-- с `-UpdateManifest` — обновляет корневой `latest.json` (UTF-8 без BOM), подставляя `sha256` и `portableSha256` из фактически собранных файлов.
+- с `-UpdateManifest` — обновляет корневой `latest.json` (UTF-8 без BOM), подставляя `sha256` и `portableSha256` из фактически собранных файлов, и подписывает его Ed25519 через `kontur-gx.exe --sign-update-manifest <json> --key-file <key>`; без `-UpdateKeyFile` / `KONTUR_UPDATE_SIGN_KEY` сборка манифеста останавливается с ошибкой. Манифест пишется во временный файл, подписывается и только после проверки поля `signature` (128 hex) заменяет `latest.json`.
 
-Параметры: `-SkipCargoBuild`, `-Sign`, `-PfxPath` / `KONTUR_SIGN_PFX`, `-PfxPassword` / `KONTUR_SIGN_PFX_PASS`, `-Thumbprint` / `KONTUR_SIGN_THUMBPRINT`, `-TimestampUrl`, `-UpdateManifest`, `-Notes`.
+Параметры: `-SkipCargoBuild`, `-Sign`, `-PfxPath` / `KONTUR_SIGN_PFX`, `-PfxPassword` / `KONTUR_SIGN_PFX_PASS`, `-Thumbprint` / `KONTUR_SIGN_THUMBPRINT`, `-TimestampUrl`, `-UpdateManifest`, `-UpdateKeyFile` / `KONTUR_UPDATE_SIGN_KEY`, `-Notes`.
+
+Подписать уже существующий `latest.json` вручную (например, после правки заметок):
+
+```powershell
+target\release\kontur-gx.exe --sign-update-manifest latest.json --key-file "$env:USERPROFILE\.kontur-signing\update-manifest.key"
+```
 
 Пути внутри скрипта считаются от корня репозитория; `dist\` и `target\` в git не попадают (`.gitignore`).
 
@@ -84,24 +99,38 @@ powershell -ExecutionPolicy Bypass -File scripts\build-release.ps1 -UpdateManife
   "sha256": "<SHA-256 установщика, 64 hex>",
   "portableUrl": "https://github.com/n8gpt74-alt/Kontur/releases/latest/download/kontur-gx-portable.zip",
   "portableSha256": "<SHA-256 ZIP, 64 hex>",
-  "notes": "Кратко о версии"
+  "notes": "Кратко о версии",
+  "signature": "<Ed25519-подпись, 128 hex>"
 }
 ```
 
 - `version` обязателен; сравнение — по semver.
-- `downloadUrl` (или `url`) принимается только со схемой `https://`; иначе ссылка отбрасывается, а UI сообщает, что HTTPS-ссылки на загрузку нет.
-- `sha256` — SHA-256 файла по `downloadUrl`. Валидный хеш (64 hex-символа, регистр не важен) показывается в окне «О браузере → Обновления»; после загрузки файла с тем же именем приложение сверяет его SHA-256 с манифестом. При совпадении статус — «SHA-256 обновления подтверждён», при расхождении — «SHA-256 не совпадает — не запускайте!» и предупреждающий toast. Если `sha256` нет или он невалиден, обновление не блокируется, но UI честно предупреждает, что автосверка невозможна.
-- `portableSha256` — SHA-256 портативного ZIP (для ручной проверки и документации).
-- `notes` — краткое описание версии.
+- `signature` — Ed25519-подпись (128 hex-символов) канонического текста:
 
-Манифест отдаётся GitHub Pages из корня `main`: `https://n8gpt74-alt.github.io/Kontur/latest.json`.
+```text
+kontur-update-v1
+version=<version>
+downloadUrl=<downloadUrl или url>
+sha256=<sha256 в нижнем регистре>
+portableUrl=<portableUrl>
+portableSha256=<portableSha256 в нижнем регистре>
+notes=<notes>
+```
+
+  Поля берутся как обрезанные строки; отсутствующие поля — пустые строки. Подпись проверяется встроенным в бинарник публичным ключом `UPDATE_MANIFEST_PUBKEY_HEX`. Если подпись отсутствует или невалидна, приложение возвращает `signatureValid=false`, **отбрасывает `downloadUrl`, `sha256` и `downloadName`** и блокирует загрузку обновления, даже если версия новее. Кнопка загрузки в этом случае не работает.
+- `downloadUrl` (или `url`) принимается только со схемой `https://`; иначе ссылка отбрасывается, а UI сообщает, что HTTPS-ссылки на загрузку нет.
+- `sha256` — SHA-256 файла по `downloadUrl`. Валидный хеш (64 hex-символа, регистр не важен) показывается в окне «О браузере → Обновления»; после загрузки файла с тем же именем приложение сверяет его SHA-256 с манифестом. При совпадении статус — «SHA-256 обновления подтверждён», при расхождении — «SHA-256 не совпадает — не запускайте!» и предупреждающий toast. Если `sha256` нет или он невалиден, UI честно предупреждает, что автосверка невозможна (но только для манифеста с валидной подписью).
+- `portableSha256` — SHA-256 портативного ZIP (для ручной проверки и документации).
+- `notes` — краткое описание версии (входит в подписываемый canonical payload, поэтому при изменении заметок манифест нужно переподписать).
+
+Манифест отдаётся GitHub Pages из корня `main`: `https://n8gpt74-alt.github.io/Kontur/latest.json`. После правки `latest.json` всегда переподписывайте его и проверяйте, что `signature` изменился.
 
 ## 5. Порядок публикации релиза
 
-1. Соберите релиз (шаг 2) и проверьте `dist\SHA256SUMS.txt` собственным `Get-FileHash`.
+1. Соберите релиз (шаг 2) с `-UpdateManifest` и ключом (`-UpdateKeyFile` / `KONTUR_UPDATE_SIGN_KEY`) и проверьте `dist\SHA256SUMS.txt` собственным `Get-FileHash`; убедитесь, что в `latest.json` есть `signature` (128 hex).
 2. Обновите `CHANGELOG.md` (суммы, изменения), закоммитьте и запушьте исходники, лендинг и `CHANGELOG.md` в `main` — **пока без нового `latest.json`**.
 3. Поставьте тег `vX.Y.Z` и создайте GitHub Release; прикрепите `dist\kontur-gx-setup-X.Y.Z.exe`, `dist\kontur-gx-portable.zip`, `dist\SHA256SUMS.txt`.
-4. Закоммитьте сгенерированный `latest.json` и запушьте — Pages начнёт отдавать манифест, ссылки которого уже ведут на существующий релиз.
-5. Проверьте: `https://n8gpt74-alt.github.io/Kontur/latest.json` открывается и хеши совпадают с `SHA256SUMS.txt`; в браузере «О браузере → Обновления» видны версия, SHA-256 и кнопка загрузки; после загрузки установщик получает статус «SHA-256 обновления подтверждён».
+4. Закоммитьте подписанный `latest.json` и запушьте — Pages начнёт отдавать манифест, ссылки которого уже ведут на существующий релиз.
+5. Проверьте: `https://n8gpt74-alt.github.io/Kontur/latest.json` открывается, `signature` на месте и хеши совпадают с `SHA256SUMS.txt`; в браузере «О браузере → Обновления» видны версия, SHA-256 и кнопка загрузки; после загрузки установщик получает статус «SHA-256 обновления подтверждён». Если подпись не сходится с встроенным ключом, браузер покажет «манифест обновлений не прошёл проверку подписи Ed25519 — загрузка заблокирована».
 
 Манифест с новой версией должен стать доступен одновременно с релизом (или после загрузки ассетов), иначе кнопка «Скачать обновление» временно ведёт на 404.

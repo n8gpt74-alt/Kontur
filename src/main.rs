@@ -12,7 +12,9 @@ mod themes;
 mod vault_storage;
 mod weather;
 
-use anyhow::{Context, Result};
+use anyhow::{anyhow, Context, Result};
+use ring::rand::{SecureRandom, SystemRandom};
+use ring::signature::{Ed25519KeyPair, KeyPair, UnparsedPublicKey, ED25519};
 use serde::{Deserialize, Serialize};
 use single_instance::SingleInstance;
 use std::collections::{HashMap, HashSet};
@@ -32,6 +34,7 @@ use url::Url;
 #[cfg(windows)]
 use wry::WebViewBuilderExtWindows;
 use wry::{NewWindowResponse, PageLoadEvent, Rect, WebContext, WebView, WebViewBuilder};
+use zeroize::Zeroize;
 
 use extensions::{
     builtin_store_catalog, delete_extension, install_from_local_path, install_from_store_id,
@@ -73,6 +76,9 @@ const SIDE_PANEL_WIDTH_DEFAULT: f64 = 420.0;
 const SIDE_PANEL_WIDTH_WIDE: f64 = 560.0;
 const SIDE_PANEL_HEADER_H: f64 = 32.0;
 const DEFAULT_UPDATE_MANIFEST_URL: &str = "https://n8gpt74-alt.github.io/Kontur/latest.json";
+const UPDATE_MANIFEST_PUBKEY_HEX: &str =
+    "adb571afe321c26bca4802ef59005b05075f336344794f42d526f47576886f20";
+const UPDATE_MANIFEST_CANONICAL_PREFIX: &str = "kontur-update-v1";
 const MOBILE_PANEL_UA: &str = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.135 Mobile Safari/537.36";
 
 #[derive(Debug, Clone)]
@@ -295,7 +301,11 @@ enum IpcCommand {
     RemoveBookmark { url: String },
     ImportBookmarks { path: Option<String> },
     DownloadsList,
-    OpenDownloadFile { path: String },
+    OpenDownloadFile {
+        path: String,
+        #[serde(default)]
+        confirmed: Option<bool>,
+    },
     OpenDownloadFolder { path: String },
     DeleteDownload { path: String },
     ToggleReaderMode,
@@ -306,6 +316,7 @@ enum IpcCommand {
     VaultStatus,
     VaultUnlock { password: String },
     VaultLock,
+    VaultSetAutoLock { secs: u64 },
     GeneratePassword { length: Option<usize>, symbols: Option<bool> },
     VaultAdd {
         title: String,
@@ -1360,6 +1371,7 @@ impl AppState {
             "unlocked": unlocked,
             "entries": entries,
             "remainingLockSecs": remaining_lock_secs,
+            "autoLockSecs": self.vault.auto_lock_secs(),
             "message": message,
         });
         let js = format!("window.__gxSetVaultState && window.__gxSetVaultState({payload});");
@@ -2146,7 +2158,7 @@ fn handle_ipc_command(
         }
         IpcCommand::SetSearchEngine { engine } => {
             state.search_engine = match engine.as_str() {
-                "google" | "wildberries" | "ozon" | "yandex" => engine,
+                "google" | "wildberries" | "ozon" | "yandex" | "duckduckgo" => engine,
                 _ => "google".to_string(),
             };
             let _ = state
@@ -2481,19 +2493,24 @@ fn handle_ipc_command(
         IpcCommand::DownloadsList => {
             state.push_downloads(shell_wv);
         }
-        IpcCommand::OpenDownloadFile { path } => {
+        IpcCommand::OpenDownloadFile { path, confirmed } => {
             #[cfg(windows)]
             {
                 let p = PathBuf::from(&path);
-                if p.is_file() {
-                    let _ = std::process::Command::new("explorer").arg(&p).spawn();
-                } else {
+                if !p.is_file() {
                     show_toast(shell_wv, "Файл больше не найден на диске");
+                } else if is_risky_download_name(&path) && confirmed != Some(true) {
+                    show_toast(
+                        shell_wv,
+                        "Потенциально опасный файл: подтвердите запуск в окне загрузок",
+                    );
+                } else {
+                    let _ = std::process::Command::new("explorer").arg(&p).spawn();
                 }
             }
             #[cfg(not(windows))]
             {
-                let _ = path;
+                let _ = (path, confirmed);
             }
         }
         IpcCommand::OpenDownloadFolder { path } => {
@@ -2660,6 +2677,21 @@ fn handle_ipc_command(
             state.vault.lock();
             state.push_vault_state(shell_wv, Some("Криптосейф заблокирован"));
             state.sync_ui(shell_wv);
+        }
+        IpcCommand::VaultSetAutoLock { secs } => {
+            let normalized = state.vault.set_auto_lock_secs(secs);
+            let _ = state
+                .storage
+                .set_setting("vault_auto_lock_secs", &normalized.to_string());
+            state.vault.touch();
+            let message = if normalized == 0 {
+                "Автоблокировка сейфа отключена".to_string()
+            } else if normalized.is_multiple_of(60) {
+                format!("Автоблокировка сейфа: {} мин", normalized / 60)
+            } else {
+                format!("Автоблокировка сейфа: {normalized} с")
+            };
+            state.push_vault_state(shell_wv, Some(&message));
         }
         IpcCommand::GeneratePassword { length, symbols } => {
             let pw = generate_password(length.unwrap_or(18), symbols.unwrap_or(true))?;
@@ -3195,7 +3227,7 @@ fn handle_ipc_command(
                         .get_setting("search_engine")
                         .ok()
                         .flatten()
-                        .filter(|s| matches!(s.as_str(), "yandex" | "google" | "wildberries" | "ozon"))
+                        .filter(|s| matches!(s.as_str(), "yandex" | "google" | "wildberries" | "ozon" | "duckduckgo"))
                         .unwrap_or_else(|| "google".to_string());
                     state.bookmarks_bar_visible = state
                         .storage
@@ -3728,6 +3760,28 @@ fn handle_hotkey(
                 let _ = shell_wv.focus();
                 let _ = shell_wv.evaluate_script("window.__gxOpenFind && window.__gxOpenFind();");
             }
+            Key::Character(c) if c.eq_ignore_ascii_case("d") && !mods.shift_key() => {
+                let msg = serde_json::json!({ "cmd": "toggle_bookmark" }).to_string();
+                let mut dummy_cf = ControlFlow::Wait;
+                handle_ipc_command(&msg, state, window, shell_wv, &mut dummy_cf)?;
+            }
+            Key::Character(c) if c.eq_ignore_ascii_case("h") && !mods.shift_key() => {
+                let _ = shell_wv.focus();
+                let _ = shell_wv.evaluate_script(
+                    "window.__gxOpenHistory && window.__gxOpenHistory();",
+                );
+            }
+            Key::Character(c) if c.eq_ignore_ascii_case("j") && !mods.shift_key() => {
+                let _ = shell_wv.focus();
+                let _ = shell_wv.evaluate_script(
+                    "window.__gxOpenDownloads && window.__gxOpenDownloads();",
+                );
+            }
+            Key::Character(c) if c.eq_ignore_ascii_case("r") && !mods.shift_key() => {
+                let msg = serde_json::json!({ "cmd": "nav_reload" }).to_string();
+                let mut dummy_cf = ControlFlow::Wait;
+                handle_ipc_command(&msg, state, window, shell_wv, &mut dummy_cf)?;
+            }
             Key::Character(c) if c.eq_ignore_ascii_case("p") => {
                 if let Some(idx) = state.active_tab_index() {
                     if let Some(wv) = &state.tabs[idx].webview {
@@ -3829,7 +3883,16 @@ fn handle_hotkey(
 }
 
 fn main() -> Result<()> {
-    let cli = parse_cli_args(std::env::args().skip(1));
+    let raw_args: Vec<String> = std::env::args().skip(1).collect();
+    if raw_args.iter().any(|a| {
+        a == "--generate-update-key"
+            || a.starts_with("--generate-update-key=")
+            || a == "--sign-update-manifest"
+            || a.starts_with("--sign-update-manifest=")
+    }) {
+        return run_update_key_cli(&raw_args);
+    }
+    let cli = parse_cli_args(raw_args);
     let paths = resolve_data_paths(cli.data_dir)?;
     setup_panic_hook(paths.crash_reports_dir.clone());
 
@@ -3885,7 +3948,15 @@ fn main() -> Result<()> {
         .context("Не удалось создать оболочку UI WebView")?;
 
     let storage = BrowserStorage::open(&paths.profiles_dir.join("kontur_gx.db"))?;
-    let vault = CryptoVault::new(paths.profiles_dir.join("kontur_gx.vault"));
+    let mut vault = CryptoVault::new(paths.profiles_dir.join("kontur_gx.vault"));
+    if let Some(secs) = storage
+        .get_setting("vault_auto_lock_secs")
+        .ok()
+        .flatten()
+        .and_then(|raw| raw.trim().parse::<u64>().ok())
+    {
+        vault.set_auto_lock_secs(secs);
+    }
     policy.allow_http_upgrade = storage
         .get_setting("https_only_upgrade")
         .ok()
@@ -3939,7 +4010,7 @@ fn main() -> Result<()> {
         .get_setting("search_engine")
         .ok()
         .flatten()
-        .filter(|s| matches!(s.as_str(), "yandex" | "google" | "wildberries" | "ozon"))
+        .filter(|s| matches!(s.as_str(), "yandex" | "google" | "wildberries" | "ozon" | "duckduckgo"))
         .unwrap_or_else(|| "google".to_string());
     let loaded_bm_visible = storage
         .get_setting("bookmarks_bar_visible")
@@ -4511,6 +4582,7 @@ fn main() -> Result<()> {
                 } else if state.vault.is_unlocked() {
                     let payload = serde_json::json!({
                         "remainingLockSecs": state.vault.remaining_lock_secs(),
+                        "autoLockSecs": state.vault.auto_lock_secs(),
                         "entries": state.vault.list_public_entries_passive(),
                     });
                     let _ = shell_wv.evaluate_script(&format!(
@@ -4584,6 +4656,22 @@ fn is_newer_version(latest: &str, current: &str) -> bool {
     }
 }
 
+const RISKY_DOWNLOAD_EXTENSIONS: &[&str] = &[
+    "exe", "msi", "msp", "scr", "com", "pif", "bat", "cmd", "ps1", "vbs", "vbe", "js", "jse",
+    "wsf", "wsh", "hta", "lnk", "reg", "cpl", "jar", "gadget", "msc",
+];
+
+fn is_risky_download_name(name: &str) -> bool {
+    let trimmed = name.trim().trim_end_matches(['.', ' ']);
+    let base = trimmed.rsplit(['/', '\\']).next().unwrap_or(trimmed);
+    let base = base.trim_end_matches(['.', ' ']);
+    let Some((_, ext)) = base.rsplit_once('.') else {
+        return false;
+    };
+    let ext = ext.to_ascii_lowercase();
+    RISKY_DOWNLOAD_EXTENSIONS.iter().any(|risky| *risky == ext)
+}
+
 fn normalize_sha256_hex(raw: Option<&str>) -> Option<String> {
     let s = raw?.trim().to_ascii_lowercase();
     if s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -4613,47 +4701,184 @@ fn download_file_name_from_url(url: &str) -> Option<String> {
     }
 }
 
+fn hex_encode(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0f) as usize] as char);
+    }
+    out
+}
+
+fn hex_decode_exact(raw: &str, out_len: usize) -> Option<Vec<u8>> {
+    let s = raw.trim();
+    if s.len() != out_len * 2 {
+        return None;
+    }
+    let bytes = s.as_bytes();
+    if !bytes.iter().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    let nibble = |b: u8| -> u8 {
+        match b {
+            b'0'..=b'9' => b - b'0',
+            b'a'..=b'f' => b - b'a' + 10,
+            _ => b - b'A' + 10,
+        }
+    };
+    let mut out = Vec::with_capacity(out_len);
+    for i in (0..bytes.len()).step_by(2) {
+        out.push((nibble(bytes[i]) << 4) | nibble(bytes[i + 1]));
+    }
+    Some(out)
+}
+
+struct UpdateManifestFields {
+    version: String,
+    download_url: String,
+    sha256: String,
+    portable_url: String,
+    portable_sha256: String,
+    notes: String,
+}
+
+fn update_manifest_fields(json: &serde_json::Value) -> UpdateManifestFields {
+    let text = |key: &str| {
+        json.get(key)
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    };
+    let download_url = if json.get("downloadUrl").is_some() {
+        text("downloadUrl")
+    } else {
+        text("url")
+    };
+    UpdateManifestFields {
+        version: text("version"),
+        download_url,
+        sha256: text("sha256").to_ascii_lowercase(),
+        portable_url: text("portableUrl"),
+        portable_sha256: text("portableSha256").to_ascii_lowercase(),
+        notes: text("notes"),
+    }
+}
+
+fn update_manifest_canonical_payload(fields: &UpdateManifestFields) -> String {
+    format!(
+        "{UPDATE_MANIFEST_CANONICAL_PREFIX}\nversion={}\ndownloadUrl={}\nsha256={}\nportableUrl={}\nportableSha256={}\nnotes={}",
+        fields.version,
+        fields.download_url,
+        fields.sha256,
+        fields.portable_url,
+        fields.portable_sha256,
+        fields.notes
+    )
+}
+
+fn verify_update_manifest_signature(payload: &str, signature_hex: &str, pubkey_hex: &str) -> bool {
+    let Some(sig) = hex_decode_exact(signature_hex, 64) else {
+        return false;
+    };
+    let Some(pk) = hex_decode_exact(pubkey_hex, 32) else {
+        return false;
+    };
+    UnparsedPublicKey::new(&ED25519, pk.as_slice())
+        .verify(payload.as_bytes(), &sig)
+        .is_ok()
+}
+
+fn sign_update_manifest_value(json: &mut serde_json::Value, seed: &[u8; 32]) -> Result<()> {
+    let fields = update_manifest_fields(json);
+    let payload = update_manifest_canonical_payload(&fields);
+    let keypair = Ed25519KeyPair::from_seed_unchecked(seed)
+        .map_err(|_| anyhow!("Некорректный seed ключа Ed25519"))?;
+    let signature = keypair.sign(payload.as_bytes());
+    let obj = json
+        .as_object_mut()
+        .ok_or_else(|| anyhow!("Манифест обновлений должен быть JSON-объектом"))?;
+    obj.insert(
+        "signature".to_string(),
+        serde_json::Value::String(hex_encode(signature.as_ref())),
+    );
+    Ok(())
+}
+
 fn parse_update_manifest(json: &serde_json::Value, current: &str) -> Result<serde_json::Value> {
-    let latest = json
-        .get("version")
-        .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .trim()
-        .to_string();
+    parse_update_manifest_with_key(json, current, Some(UPDATE_MANIFEST_PUBKEY_HEX))
+}
+
+fn parse_update_manifest_with_key(
+    json: &serde_json::Value,
+    current: &str,
+    pubkey_hex: Option<&str>,
+) -> Result<serde_json::Value> {
+    let fields = update_manifest_fields(json);
+    let latest = fields.version.clone();
     if latest.is_empty() {
         anyhow::bail!("В манифесте не указано поле version");
     }
     let has_update = is_newer_version(&latest, current);
-    let raw_download_url = json
-        .get("downloadUrl")
-        .or_else(|| json.get("url"))
-        .and_then(|v| v.as_str())
-        .unwrap_or("");
-    let download_url = https_url_or_empty(raw_download_url);
-    let sha256 = if download_url.is_empty() {
+    let mut download_url = https_url_or_empty(&fields.download_url);
+    let mut sha256 = if download_url.is_empty() {
         None
     } else {
-        normalize_sha256_hex(json.get("sha256").and_then(|v| v.as_str()))
+        normalize_sha256_hex(Some(fields.sha256.as_str()))
     };
-    let download_name = if has_update && !download_url.is_empty() {
+    let mut download_name = if has_update && !download_url.is_empty() {
         download_file_name_from_url(&download_url)
     } else {
         None
     };
-    let notes = json
-        .get("notes")
+
+    let signature_present = json
+        .get("signature")
         .and_then(|v| v.as_str())
-        .unwrap_or("")
-        .trim()
-        .to_string();
+        .map(|s| !s.trim().is_empty())
+        .unwrap_or(false);
+    let signature_valid = match pubkey_hex.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(pk) => {
+            let signature_hex = json
+                .get("signature")
+                .and_then(|v| v.as_str())
+                .unwrap_or("");
+            verify_update_manifest_signature(
+                &update_manifest_canonical_payload(&fields),
+                signature_hex,
+                pk,
+            )
+        }
+        None => true,
+    };
+    if !signature_valid {
+        download_url.clear();
+        sha256 = None;
+        download_name = None;
+    }
+
+    let notes = if signature_valid {
+        fields.notes.clone()
+    } else {
+        String::new()
+    };
     let message = if has_update {
-        if download_url.is_empty() {
+        if !signature_valid {
+            format!(
+                "Доступна новая версия Контур GX v{latest} (у вас v{current}), но манифест обновлений не прошёл проверку подписи Ed25519 — загрузка заблокирована."
+            )
+        } else if download_url.is_empty() {
             format!(
                 "Доступна новая версия Контур GX v{latest} (у вас v{current}), но в манифесте нет HTTPS-ссылки на загрузку."
             )
         } else {
             format!("Доступна новая версия Контур GX v{latest} (у вас v{current}).")
         }
+    } else if !signature_valid {
+        format!(
+            "У вас установлена последняя версия Контур GX v{current}, но манифест обновлений не прошёл проверку подписи Ed25519."
+        )
     } else {
         format!("У вас установлена последняя версия Контур GX v{current}.")
     };
@@ -4665,8 +4890,114 @@ fn parse_update_manifest(json: &serde_json::Value, current: &str) -> Result<serd
         "downloadName": download_name,
         "sha256": sha256,
         "notes": notes,
+        "signatureValid": signature_valid,
+        "signaturePresent": signature_present,
         "message": message
     }))
+}
+
+fn parse_flag_value(args: &[String], flag: &str) -> Option<String> {
+    let prefix = format!("{flag}=");
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        if arg == flag {
+            return iter
+                .next()
+                .map(|v| v.trim().to_string())
+                .filter(|v| !v.is_empty());
+        }
+        if let Some(rest) = arg.strip_prefix(&prefix) {
+            let rest = rest.trim();
+            if !rest.is_empty() {
+                return Some(rest.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn generate_update_key_file(path: &Path) -> Result<()> {
+    if path.exists() {
+        anyhow::bail!(
+            "Файл ключа уже существует: {} (не перезаписываю)",
+            path.display()
+        );
+    }
+    let mut pub_path_os = path.as_os_str().to_os_string();
+    pub_path_os.push(".pub");
+    let pub_path = PathBuf::from(pub_path_os);
+    if pub_path.exists() {
+        anyhow::bail!(
+            "Файл публичного ключа уже существует: {}",
+            pub_path.display()
+        );
+    }
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            fs::create_dir_all(parent)?;
+        }
+    }
+    let rng = SystemRandom::new();
+    let mut seed = [0u8; 32];
+    rng.fill(&mut seed)
+        .map_err(|_| anyhow!("Не удалось получить случайные байты для ключа"))?;
+    let keypair = Ed25519KeyPair::from_seed_unchecked(&seed)
+        .map_err(|_| anyhow!("Не удалось создать ключ Ed25519"))?;
+    let mut pub_hex = hex_encode(keypair.public_key().as_ref());
+    let mut seed_hex = hex_encode(&seed);
+    fs::write(path, format!("{seed_hex}\n"))?;
+    fs::write(&pub_path, format!("{pub_hex}\n"))?;
+    seed.zeroize();
+    seed_hex.zeroize();
+    pub_hex.zeroize();
+    Ok(())
+}
+
+fn sign_update_manifest_file(manifest_path: &Path, key_path: &Path) -> Result<()> {
+    let mut raw_key = fs::read_to_string(key_path)
+        .with_context(|| format!("Не удалось прочитать ключ {}", key_path.display()))?;
+    let parsed_seed = hex_decode_exact(raw_key.trim_start_matches('\u{feff}'), 32);
+    raw_key.zeroize();
+    let mut seed_vec =
+        parsed_seed.ok_or_else(|| anyhow!("Ключ Ed25519 должен быть 64 hex-символами (seed)"))?;
+    let mut seed: [u8; 32] = seed_vec
+        .as_slice()
+        .try_into()
+        .map_err(|_| anyhow!("Некорректная длина ключа Ed25519"))?;
+    seed_vec.zeroize();
+    let raw_manifest = fs::read_to_string(manifest_path)
+        .with_context(|| format!("Не удалось прочитать манифест {}", manifest_path.display()))?;
+    let mut json: serde_json::Value =
+        serde_json::from_str(raw_manifest.trim_start_matches('\u{feff}'))
+            .with_context(|| format!("Некорректный JSON в {}", manifest_path.display()))?;
+    let sign_result = sign_update_manifest_value(&mut json, &seed);
+    seed.zeroize();
+    sign_result?;
+    let output = serde_json::to_string_pretty(&json)? + "\n";
+    fs::write(manifest_path, output)?;
+    Ok(())
+}
+
+fn run_update_key_cli(args: &[String]) -> Result<()> {
+    if args
+        .iter()
+        .any(|a| a == "--generate-update-key" || a.starts_with("--generate-update-key="))
+    {
+        let path = parse_flag_value(args, "--generate-update-key")
+            .ok_or_else(|| anyhow!("Укажите путь: --generate-update-key <path>"))?;
+        return generate_update_key_file(Path::new(&path));
+    }
+    if args
+        .iter()
+        .any(|a| a == "--sign-update-manifest" || a.starts_with("--sign-update-manifest="))
+    {
+        let manifest = parse_flag_value(args, "--sign-update-manifest")
+            .ok_or_else(|| anyhow!("Укажите путь: --sign-update-manifest <json>"))?;
+        let key_file = parse_flag_value(args, "--key-file")
+            .ok_or_else(|| anyhow!("Укажите файл ключа: --key-file <path>"))?;
+        return sign_update_manifest_file(Path::new(&manifest), Path::new(&key_file));
+    }
+    anyhow::bail!("Неизвестная служебная команда")
 }
 
 fn check_update_manifest(manifest_url: &str) -> Result<serde_json::Value> {
@@ -4804,7 +5135,7 @@ mod tests {
             "sha256": "A".repeat(64),
             "notes": "test"
         });
-        let payload = parse_update_manifest(&manifest, "1.0.2").unwrap();
+        let payload = parse_update_manifest_with_key(&manifest, "1.0.2", None).unwrap();
         let expected_hash = "a".repeat(64);
         assert_eq!(payload["hasUpdate"], true);
         assert_eq!(payload["sha256"].as_str(), Some(expected_hash.as_str()));
@@ -4813,13 +5144,14 @@ mod tests {
             payload["downloadUrl"].as_str(),
             Some("https://example.org/releases/kontur-gx-setup-9.9.9.exe")
         );
+        assert_eq!(payload["signatureValid"], true);
 
         let bad_hash = serde_json::json!({
             "version": "9.9.9",
             "downloadUrl": "https://example.org/kontur.exe",
             "sha256": "not-a-hash"
         });
-        let payload = parse_update_manifest(&bad_hash, "1.0.2").unwrap();
+        let payload = parse_update_manifest_with_key(&bad_hash, "1.0.2", None).unwrap();
         assert_eq!(payload["hasUpdate"], true);
         assert!(payload["sha256"].is_null());
 
@@ -4828,7 +5160,7 @@ mod tests {
             "downloadUrl": "http://example.org/kontur.exe",
             "sha256": "b".repeat(64)
         });
-        let payload = parse_update_manifest(&http_url, "1.0.2").unwrap();
+        let payload = parse_update_manifest_with_key(&http_url, "1.0.2", None).unwrap();
         assert_eq!(payload["downloadUrl"].as_str(), Some(""));
         assert!(payload["sha256"].is_null());
         assert!(payload["downloadName"].is_null());
@@ -4839,17 +5171,114 @@ mod tests {
             "downloadUrl": "https://example.org/old.exe",
             "sha256": "c".repeat(64)
         });
-        let payload = parse_update_manifest(&same_version, "1.0.2").unwrap();
+        let payload = parse_update_manifest_with_key(&same_version, "1.0.2", None).unwrap();
         assert_eq!(payload["hasUpdate"], false);
         assert!(payload["downloadName"].is_null());
 
         let missing_version = serde_json::json!({ "downloadUrl": "https://example.org/x.exe" });
-        assert!(parse_update_manifest(&missing_version, "1.0.2").is_err());
+        assert!(parse_update_manifest_with_key(&missing_version, "1.0.2", None).is_err());
 
         assert_eq!(normalize_sha256_hex(Some("  ABC  ")), None);
         assert_eq!(
             download_file_name_from_url("https://x.test/a/b.exe?token=1#frag").as_deref(),
             Some("b.exe")
         );
+    }
+
+    #[test]
+    fn test_update_manifest_ed25519_signature() {
+        let seed = [7u8; 32];
+        let keypair = Ed25519KeyPair::from_seed_unchecked(&seed).unwrap();
+        let pubkey_hex = hex_encode(keypair.public_key().as_ref());
+
+        let mut manifest = serde_json::json!({
+            "version": "9.9.9",
+            "downloadUrl": "https://example.org/releases/kontur-gx-setup-9.9.9.exe",
+            "sha256": "A".repeat(64),
+            "portableUrl": "https://example.org/releases/kontur-gx-portable.zip",
+            "portableSha256": "B".repeat(64),
+            "notes": "test"
+        });
+
+        let missing = parse_update_manifest_with_key(&manifest, "1.0.2", Some(&pubkey_hex)).unwrap();
+        assert_eq!(missing["signatureValid"], false);
+        assert_eq!(missing["signaturePresent"], false);
+        assert_eq!(missing["downloadUrl"].as_str(), Some(""));
+        assert!(missing["sha256"].is_null());
+        assert!(missing["downloadName"].is_null());
+        assert!(missing["message"].as_str().unwrap().contains("подписи"));
+
+        sign_update_manifest_value(&mut manifest, &seed).unwrap();
+        let valid = parse_update_manifest_with_key(&manifest, "1.0.2", Some(&pubkey_hex)).unwrap();
+        assert_eq!(valid["signatureValid"], true);
+        assert_eq!(valid["signaturePresent"], true);
+        assert_eq!(
+            valid["downloadUrl"].as_str(),
+            Some("https://example.org/releases/kontur-gx-setup-9.9.9.exe")
+        );
+        assert_eq!(valid["sha256"].as_str(), Some("a".repeat(64).as_str()));
+
+        let mut tampered = manifest.clone();
+        tampered["sha256"] = serde_json::Value::String("C".repeat(64));
+        let bad = parse_update_manifest_with_key(&tampered, "1.0.2", Some(&pubkey_hex)).unwrap();
+        assert_eq!(bad["signatureValid"], false);
+        assert_eq!(bad["downloadUrl"].as_str(), Some(""));
+        assert!(bad["sha256"].is_null());
+
+        let mut tampered_notes = manifest.clone();
+        tampered_notes["notes"] = serde_json::Value::String("evil".to_string());
+        let bad_notes =
+            parse_update_manifest_with_key(&tampered_notes, "1.0.2", Some(&pubkey_hex)).unwrap();
+        assert_eq!(bad_notes["signatureValid"], false);
+
+        let mut bad_sig = manifest.clone();
+        bad_sig["signature"] = serde_json::Value::String("zz".to_string());
+        let bad_sig_payload =
+            parse_update_manifest_with_key(&bad_sig, "1.0.2", Some(&pubkey_hex)).unwrap();
+        assert_eq!(bad_sig_payload["signatureValid"], false);
+
+        let wrong_key = hex_encode(
+            Ed25519KeyPair::from_seed_unchecked(&[9u8; 32])
+                .unwrap()
+                .public_key()
+                .as_ref(),
+        );
+        let wrong = parse_update_manifest_with_key(&manifest, "1.0.2", Some(&wrong_key)).unwrap();
+        assert_eq!(wrong["signatureValid"], false);
+        assert_eq!(wrong["downloadUrl"].as_str(), Some(""));
+    }
+
+    #[test]
+    fn test_embedded_update_pubkey_and_repo_manifest() {
+        assert_eq!(
+            UPDATE_MANIFEST_PUBKEY_HEX.len(),
+            64,
+            "встройте публичный ключ Ed25519 (64 hex-символа)"
+        );
+        assert!(UPDATE_MANIFEST_PUBKEY_HEX.bytes().all(|b| b.is_ascii_hexdigit()));
+        let repo_manifest: serde_json::Value =
+            serde_json::from_str(include_str!("../latest.json")).unwrap();
+        let payload = parse_update_manifest(&repo_manifest, "1.0.2").unwrap();
+        assert_eq!(payload["signatureValid"], true);
+        assert_eq!(payload["signaturePresent"], true);
+    }
+
+    #[test]
+    fn test_risky_download_names() {
+        for name in [
+            "setup.exe",
+            "C:\\Users\\x\\Downloads\\SETUP.EXE",
+            "installer.msi",
+            "script.ps1",
+            "run.bat",
+            "invoice.pdf.exe",
+            "weird.exe.",
+            "file.js",
+        ] {
+            assert!(is_risky_download_name(name), "должен быть опасным: {name}");
+        }
+        for name in ["report.pdf", "archive.zip", "photo.png", "noext", "exe", "file.exe.txt"] {
+            assert!(!is_risky_download_name(name), "не должен быть опасным: {name}");
+        }
     }
 }

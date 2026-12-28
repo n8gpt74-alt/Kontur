@@ -489,6 +489,12 @@ pub fn resolve_ru_omnibox_with_engine(input: &str, default_engine: &str) -> Stri
             urlencoding::encode(rest.trim())
         );
     }
+    if let Some(rest) = trimmed.strip_prefix("!d ") {
+        return format!(
+            "https://duckduckgo.com/?q={}",
+            urlencoding::encode(rest.trim())
+        );
+    }
 
     // Если строка без пробелов содержит кириллицу и '.' или '/', пробуем исправить раскладку (ЙЦУКЕН -> QWERTY)
     // Исключаем настоящие IDN-домены .рф
@@ -537,6 +543,7 @@ pub fn resolve_ru_omnibox_with_engine(input: &str, default_engine: &str) -> Stri
         "google" => format!("https://www.google.com/search?q={q}"),
         "wildberries" => format!("https://www.wildberries.ru/catalog/0/search.aspx?search={q}"),
         "ozon" => format!("https://www.ozon.ru/search/?text={q}"),
+        "duckduckgo" => format!("https://duckduckgo.com/?q={q}"),
         _ => format!("https://yandex.ru/search/?text={q}"),
     }
 }
@@ -1467,10 +1474,16 @@ mod tests {
             resolve_ru_omnibox_with_engine("!oz монитор", "yandex"),
             "https://www.ozon.ru/search/?text=%D0%BC%D0%BE%D0%BD%D0%B8%D1%82%D0%BE%D1%80"
         );
+        assert_eq!(
+            resolve_ru_omnibox_with_engine("!d утка", "yandex"),
+            "https://duckduckgo.com/?q=%D1%83%D1%82%D0%BA%D0%B0"
+        );
         assert!(resolve_ru_omnibox_with_engine("ноутбук", "wildberries")
             .starts_with("https://www.wildberries.ru/"));
         assert!(resolve_ru_omnibox_with_engine("ноутбук", "ozon")
             .starts_with("https://www.ozon.ru/"));
+        assert!(resolve_ru_omnibox_with_engine("ноутбук", "duckduckgo")
+            .starts_with("https://duckduckgo.com/?q="));
     }
 
     #[test]
